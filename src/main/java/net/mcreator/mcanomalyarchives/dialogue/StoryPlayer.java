@@ -1,288 +1,142 @@
 package net.mcreator.mcanomalyarchives.dialogue;
 
-import net.mcreator.mcanomalyarchives.runtime.ServerTasks;
-import net.mcreator.mcanomalyarchives.runtime.ServerTaskQueue.TaskHandle;
-import net.mcreator.mcanomalyarchives.codex.AnomalyCodex;
-import net.mcreator.mcanomalyarchives.codex.CodexOriginStory;
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import net.mcreator.mcanomalyarchives.codex.*;
+import net.mcreator.mcanomalyarchives.entity.ControllableMonster;
 import net.mcreator.mcanomalyarchives.init.McanomalyarchivesModItems;
-import net.mcreator.mcanomalyarchives.network.DialogueChoicePacket;
-
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.mcreator.mcanomalyarchives.network.*;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-import javax.annotation.Nullable;
-
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-
-/**
- * 剧情运行时：按 {@link Story} 逐节点推进（台词 / 跳转 / 选项 / 动作 / 停顿）。
- *
- * <p>台词交给 {@link DialogueManager} 播放；需要玩家选择时发
- * {@link DialogueChoicePacket}（客户端弹屏幕中间的按钮），等 {@link #onAnswer} 回来继续。
- *
- * <p>动作目前支持：{@code take_book}（收走一本普通的书）、{@code give_codex}（给出《见闻录》）、
- * {@code sound:<音效id>}、{@code unlock:<UO编号>}（解锁见闻录里的一条档案）。
- *
- * 【工程层归属】dialogue 包（非 MCreator 生成区）。
- */
-@EventBusSubscriber(modid = "mcanomalyarchives")
+/** Server-owned story snapshots. Text advances by acknowledged node, never by client-selected labels. */
+@EventBusSubscriber(modid="mcanomalyarchives")
 public final class StoryPlayer {
-
-	/** 等待中的选项：玩家 → (选项编号, 回调) */
-	private static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
-	/** 正在看剧情的玩家（防连点开第二遍） */
-	private static final Map<UUID, Object> RUNNING = new ConcurrentHashMap<>();
-	/** 每个故事最多保留一个继续/选项超时任务；停止立即取消。 */
-	private static final Map<UUID, TaskHandle> NEXT_STEP = new ConcurrentHashMap<>();
-	private static final AtomicInteger NEXT_CHOICE_ID = new AtomicInteger(1);
-	/** 选项超时（tick）：3 分钟没点就当放弃 */
-	private static final int CHOICE_TIMEOUT = 3600;
-
-	private record Pending(int choiceId, List<Story.Option> options, String storyName, Entity speaker) {
-	}
-
-	private StoryPlayer() {
-	}
-
-	/** 这个玩家是不是正在过剧情 */
-	public static boolean isRunning(ServerPlayer player) {
-		return RUNNING.containsKey(player.getUUID());
-	}
-
-	/**
-	 * 给某个玩家播一个故事。
-	 *
-	 * @return true = 已开始（false 表示同名剧情已在跑，或脚本不可用）
-	 */
-	public static boolean play(ServerPlayer player, Entity speaker, String storyName) {
-		if (RUNNING.containsKey(player.getUUID())) {
-			return false;
-		}
-		Story story = StoryLoader.get(storyName);
-		if (story == null || !story.isUsable()) {
-			DialogueLog.warn(storyName, "脚本不可用，剧情未启动");
-			return false;
-		}
-		Object session = new Object();
-		RUNNING.put(player.getUUID(), session);
-		run(player, speaker, storyName, story, story.nodes(Story.START_LABEL), 0, session);
-		return true;
-	}
-
-	/** 强制停止（玩家取消 / 超时） */
-	public static void stop(ServerPlayer player) {
-		stop(player.getUUID());
-	}
-
-	private static void stop(UUID player) {
-		PENDING.remove(player);
-		RUNNING.remove(player);
-		cancelNext(player);
-	}
-
-	private static void cancelNext(UUID player) {
-		TaskHandle previous = NEXT_STEP.remove(player);
-		if (previous != null) {
-			previous.cancel();
-		}
-	}
-
-	private static void scheduleNext(ServerPlayer player, int delay, Runnable action) {
-		cancelNext(player.getUUID());
-		NEXT_STEP.put(player.getUUID(), ServerTasks.scheduleForPlayer(player, delay, action));
-	}
-
-	@SubscribeEvent
-	public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-		stop(event.getEntity().getUUID());
-	}
-
-	@SubscribeEvent
-	public static void onClone(PlayerEvent.Clone event) {
-		stop(event.getEntity().getUUID());
-	}
-
-	@SubscribeEvent
-	public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-		stop(event.getEntity().getUUID());
-	}
-
-	@SubscribeEvent
-	public static void onServerStopped(ServerStoppedEvent event) {
-		NEXT_STEP.values().forEach(TaskHandle::cancel);
-		NEXT_STEP.clear();
-		PENDING.clear();
-		RUNNING.clear();
-	}
-
-	// ===== 节点推进 =====
-
-	private static void run(ServerPlayer player, Entity speaker, String storyName, Story story,
-			List<Story.Node> nodes, int index, Object session) {
-		if (session == null || RUNNING.get(player.getUUID()) != session) {
-			return;
-		}
-		if (!player.isAlive() || player.isRemoved()
-				|| player.getServer().getPlayerList().getPlayer(player.getUUID()) != player
-				|| (speaker != null && (speaker.isRemoved() || speaker.level() != player.level()))) {
-			stop(player);
-			return;
-		}
-		StoryCursor cursor = new StoryCursor(story, nodes, index);
-		for (Story.Node node; (node = cursor.next()) != null;) {
-			final int next = cursor.index();
-			final List<Story.Node> currentNodes = cursor.nodes();
-			switch (node.kind()) {
-				case LINE -> {
-					DialogueLine line = node.image() != null && !node.image().isBlank()
-							? DialogueLine.withImage(node.text(), node.image())
-							: DialogueLine.text(node.text());
-					DialogueManager.speakTo(player, speaker, line);
-					// 这条播完再继续（+4 tick 让气泡衔接自然）
-					scheduleNext(player, Math.max(20, line.durationTicks()) + 4,
-							() -> run(player, speaker, storyName, story, currentNodes, next, session));
-					return;
-				}
-				case WAIT -> {
-					scheduleNext(player, node.ticks(),
-							() -> run(player, speaker, storyName, story, currentNodes, next, session));
-					return;
-				}
-				case CHOICE -> {
-					if (!node.options().isEmpty()) {
-						askChoice(player, speaker, storyName, node);
-						return;
-					}
-					DialogueLog.warn(storyName, "选项块没有任何选项，已跳过");
-				}
-				case ACTION -> performAction(player, speaker, node.text());
-				case END -> {
-					stop(player);
-					return;
-				}
-			}
-		}
-		if (cursor.failure() != null) DialogueLog.warn(storyName, cursor.failure());
-		// 段落跑完没有显式 [end]：视为结束
-		stop(player);
-	}
-
-	// ===== 选项 =====
-
-	private static void askChoice(ServerPlayer player, Entity speaker, String storyName, Story.Node node) {
-		if (node.options().isEmpty()) {
-			DialogueLog.warn(storyName, "选项块没有任何选项，已跳过");
-			return;
-		}
-		int id = NEXT_CHOICE_ID.incrementAndGet();
-		PENDING.put(player.getUUID(), new Pending(id, node.options(), storyName, speaker));
-		PacketDistributor.sendToPlayer(player,
-				DialogueChoicePacket.of(id, node.prompt(), node.options().stream().map(Story.Option::text).toList()));
-		scheduleNext(player, CHOICE_TIMEOUT, () -> {
-			Pending pending = PENDING.get(player.getUUID());
-			if (pending != null && pending.choiceId() == id) {
-				DialogueLog.info("选项超时，剧情中止：" + storyName);
-				stop(player);
-			}
-		});
-	}
-
-	/** 由网络包调用：玩家点了第 index 项（-1 = 取消） */
-	public static void onAnswer(ServerPlayer player, int choiceId, int index) {
-		Pending pending = PENDING.get(player.getUUID());
-		if (pending == null || pending.choiceId() != choiceId) {
-			return; // 超时或重复点击
-		}
-		PENDING.remove(player.getUUID());
-		cancelNext(player.getUUID());
-		if (index < 0 || index >= pending.options().size()) {
-			stop(player); // 取消
-			return;
-		}
-		Story.Option chosen = pending.options().get(index);
-		Story story = StoryLoader.get(pending.storyName());
-		if (story == null || !story.isUsable()) {
-			stop(player);
-			return;
-		}
-		run(player, pending.speaker(), pending.storyName(), story, story.nodes(chosen.target()), 0,
-				RUNNING.get(player.getUUID()));
-	}
-
-	// ===== 动作 =====
-
-	private static void performAction(ServerPlayer player, Entity speaker, String action) {
-		String name = action;
-		String arg = "";
-		int colon = action.indexOf(':');
-		if (colon > 0) {
-			name = action.substring(0, colon).trim();
-			arg = action.substring(colon + 1).trim();
-		}
-		switch (name) {
-			case "take_book" -> consumeOneBook(player);
-			case "give_codex" -> giveCodex(player);
-			case "sound" -> playSound(speaker, arg);
-			case "unlock" -> unlockEntry(player, arg);
-			default -> DialogueLog.warn("action", "未知动作：" + action);
-		}
-	}
-
-	private static void consumeOneBook(ServerPlayer player) {
-		if (player.getAbilities().instabuild) {
-			return;
-		}
-		for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-			ItemStack stack = player.getInventory().getItem(i);
-			if (!stack.isEmpty() && (stack.is(Items.BOOK) || stack.is(Items.WRITABLE_BOOK) || stack.is(Items.WRITTEN_BOOK))) {
-				stack.shrink(1);
-				return;
-			}
-		}
-	}
-
-	private static void giveCodex(ServerPlayer player) {
-		ItemStack codex = new ItemStack(McanomalyarchivesModItems.ANOMALY_CODEX.get());
-		if (!player.getInventory().add(codex)) {
-			player.drop(codex, false, false);
-		}
-		CodexOriginStory.markReceived(player);
-	}
-
-	private static void playSound(@Nullable Entity speaker, String id) {
-		if (speaker == null || id.isBlank()) {
-			return;
-		}
-		SoundEvent sound = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.parse(id));
-		if (sound == null) {
-			DialogueLog.warn("sound", "找不到音效：" + id);
-			return;
-		}
-		speaker.level().playSound(null, speaker.blockPosition(), sound, SoundSource.NEUTRAL, 1.0F, 1.0F);
-	}
-
-	private static void unlockEntry(ServerPlayer player, String id) {
-		int index = AnomalyCodex.indexOf(id);
-		if (index < 0) {
-			DialogueLog.warn("unlock", "见闻录里没有这个编号：" + id);
-			return;
-		}
-		AnomalyCodex.unlock(player, index, player.serverLevel());
-	}
+    private static final Map<UUID,Session> sessions=new HashMap<>();
+    private static final class Session {
+        final UUID id=UUID.randomUUID(); final ServerPlayer player; final ControllableMonster actor;
+        final Story story; final String name; final DialogueTurn turn=new DialogueTurn();
+        final int bookSlot; final ItemStack book;
+        List<Story.Node> nodes; int index; List<Story.Option> options=List.of();
+        String speaker=""; long waitUntil, deadline, earliest; boolean exchanged; int pose=0;
+        Session(ServerPlayer p,ControllableMonster a,Story story,String name){
+            player=p;actor=a;this.story=story;this.name=name;nodes=story.nodes(Story.START_LABEL);
+            bookSlot=p.getInventory().selected;book=p.getInventory().getItem(bookSlot).copyWithCount(1);
+        }
+    }
+    private StoryPlayer(){}
+    public static boolean isRunning(ServerPlayer player){return sessions.containsKey(player.getUUID());}
+    public static boolean play(ServerPlayer player,Entity speaker,String name){
+        if(isRunning(player))return false;
+        if(!(speaker instanceof ControllableMonster actor))return false;
+        Story story=StoryLoader.get(name);
+        if(story==null || !story.isUsable())return false;
+        BubbleConversation.stop(player);
+        if(!DialogueActors.acquire(player,actor)){
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("对方现在不方便交谈。"),true);return true;
+        }
+        Session s=new Session(player,actor,story,name);sessions.put(player.getUUID(),s);pump(s);return true;
+    }
+    public static void stop(ServerPlayer player){
+        Session s=sessions.remove(player.getUUID());if(s==null)return;
+        s.turn.close();send(s,0,"",List.of(),"");DialogueActors.release(player);
+    }
+    public static void input(ServerPlayer p,DialogueInputPacket packet){
+        Session s=sessions.get(p.getUUID());
+        if(s==null || s.player!=p || !s.id.equals(packet.session()))return;
+        if(packet.cancel()){stop(p);return;}
+        if(!DialogueActors.owned(p,s.actor) || p.level()!=s.actor.level() || !p.isAlive()
+                || p.distanceToSqr(s.actor)>64){stop(p);return;}
+        if(p.level().getGameTime()<s.earliest)return;
+        boolean choice=s.turn.kind()==DialogueTurn.Kind.CHOICE;
+        if(!s.turn.accept(packet.revision(),packet.choice()))return;
+        if(choice){s.nodes=s.story.nodes(s.options.get(packet.choice()).target());s.index=0;}
+        pump(s);
+    }
+    /** Legacy packets cannot advance the new identified sessions. */
+    public static void onAnswer(ServerPlayer player,int choiceId,int index){}
+    private static void pump(Session s){
+        StoryCursor cursor=new StoryCursor(s.story,s.nodes,s.index);
+        for(Story.Node node;(node=cursor.next())!=null;){
+            s.nodes=cursor.nodes();s.index=cursor.index();
+            switch(node.kind()){
+                case LINE -> {s.speaker=node.speaker();line(s,node.text(),node.image()==null?"":node.image());return;}
+                case CHOICE -> {
+                    if(node.options().isEmpty())continue;
+                    s.options=node.options().stream().limit(16).toList();s.turn.show(DialogueTurn.Kind.CHOICE,s.options.size());
+                    s.actor.dialoguePose(1);s.deadline=now(s)+3600;s.earliest=now(s)+4;
+                    send(s,2,node.prompt(),s.options.stream().map(Story.Option::text).toList(),"");return;
+                }
+                case WAIT -> {s.turn.show(DialogueTurn.Kind.WAIT,0);s.waitUntil=now(s)+Math.max(1,node.ticks());send(s,6,Integer.toString(node.ticks()),List.of(),"");return;}
+                case ACTION -> {if(!action(s,node.text()))return;}
+                case END -> {stop(s.player);return;}
+                default -> { }
+            }
+        }
+        if(cursor.failure()!=null)DialogueLog.warn(s.name,cursor.failure());
+        stop(s.player);
+    }
+    private static long now(Session s){return s.player.level().getGameTime();}
+    private static void line(Session s,String text,String image){
+        s.turn.show(DialogueTurn.Kind.LINE,0);s.deadline=now(s)+3600;s.earliest=now(s);
+        int pose=s.pose!=0?s.pose:(s.name.equals(CodexOriginStory.STORY_NAME)
+                && s.actor instanceof net.mcreator.mcanomalyarchives.entity.SvanEntity?DialogueMotion.svanLine(text):1);
+        s.actor.dialoguePose(pose);send(s,1,text,List.of(),image);s.pose=0;
+    }
+    private static void send(Session s,int mode,String text,List<String> options,String image){
+        String key=UUID.nameUUIDFromBytes((s.name+"|"+s.story.labels().toString()+"|"+s.index+"|"+text)
+                .getBytes(StandardCharsets.UTF_8)).toString();
+        PacketDistributor.sendToPlayer(s.player,new DialogueFramePacket(s.id,s.turn.revision(),s.actor.getId(),mode,
+                s.speaker.isBlank()?s.actor.getName().getString():s.speaker,text,image,key,options));
+    }
+    private static boolean action(Session s,String raw){
+        String[] parts=raw.split(":",2);String name=parts[0].trim(),arg=parts.length>1?parts[1].trim():"";
+        switch(name){
+            case "take_book" -> {s.pose=6;if(!bookValid(s)){failure(s,"你的空白书不在原来的位置了。准备好以后再来找我吧。");return false;}}
+            case "give_codex","exchange_codex" -> {
+                if(s.exchanged || CodexOriginStory.hasReceived(s.player))return true;
+                if(!bookValid(s)){failure(s,"先把原来的空白书准备好，我们再继续。");return false;}
+                s.exchanged=true;
+                if(!s.player.isCreative())s.player.getInventory().getItem(s.bookSlot).shrink(1);
+                ItemStack reward=new ItemStack(McanomalyarchivesModItems.ANOMALY_CODEX.get());
+                if(!s.player.getInventory().add(reward))s.player.drop(reward,false,false);
+                CodexOriginStory.markReceived(s.player);s.actor.dialoguePose(4);s.pose=4;
+            }
+            case "pose" -> s.pose=switch(arg){case "nod"->2;case "offer_book"->4;case "shake"->5;case "look_book"->6;case "talk","explain"->3;case "think"->7;case "point_up"->8;case "warn"->9;case "shrug"->10;default->1;};
+            case "sound" -> {var id=ResourceLocation.tryParse(arg);if(id!=null && BuiltInRegistries.SOUND_EVENT.containsKey(id))
+                s.actor.level().playSound(null,s.actor.blockPosition(),BuiltInRegistries.SOUND_EVENT.get(id),SoundSource.NEUTRAL,.6f,1);}
+            case "unlock" -> {int index=AnomalyCodex.indexOf(arg);if(index>=0)AnomalyCodex.unlock(s.player,index,s.player.serverLevel());}
+            default -> DialogueLog.warn(s.name,"未知动作："+raw);
+        }
+        return true;
+    }
+    private static boolean bookValid(Session s){
+        ItemStack current=s.player.getInventory().getItem(s.bookSlot);
+        return CodexOriginStory.isBlankBook(current) && ItemStack.isSameItemSameComponents(current,s.book);
+    }
+    private static void failure(Session s,String text){s.speaker="";s.nodes=List.of();s.index=0;s.pose=5;line(s,text,"");}
+    @SubscribeEvent public static void tick(ServerTickEvent.Post e){
+        StoryLoader.tick(e.getServer().getTickCount());
+        for(Session s:List.copyOf(sessions.values())){
+            if(!DialogueActors.owned(s.player,s.actor)){stop(s.player);continue;}
+            if(s.turn.kind()==DialogueTurn.Kind.WAIT){if(now(s)>=s.waitUntil)pump(s);}
+            else if(now(s)>=s.deadline)stop(s.player);
+        }
+    }
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){if(e.getEntity() instanceof ServerPlayer p)DialogueActors.end(p);}
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent e){if(e.getEntity() instanceof ServerPlayer p)DialogueActors.end(p);}
+    @SubscribeEvent public static void clone(PlayerEvent.Clone e){
+        if(e.getOriginal() instanceof ServerPlayer p)DialogueActors.end(p);
+    }
+    @SubscribeEvent public static void stopped(ServerStoppedEvent e){sessions.clear();}
 }

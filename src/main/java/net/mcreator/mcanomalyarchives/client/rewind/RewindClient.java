@@ -32,7 +32,8 @@ public final class RewindClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) { clear(); return; }
         if (packet.age() >= 60) {
-            if (world == mc.level && packet.center().equals(center)) apply(packet.poses());
+            if (center == null || !packet.center().equals(center)) return;
+            if (world == mc.level) apply(packet.poses());
             clear();
             TreeQuakeClientHandler.startShake(.12f, 5);
             return;

@@ -111,7 +111,7 @@ public final class SmallCloudEmitter {
 		// 于是客户端也能算出同一个方向，不需要额外的网络包（见 SmallStangeCloudEntity.headingFromYaw）。
 		cloud.setYRot(SmallStangeCloudEntity.yawFor(exit.getStepX(), exit.getStepZ()));
 		cloud.setYHeadRot(cloud.getYRot());
-		level.addFreshEntity(cloud);
+		if (!level.addFreshEntity(cloud)) return false;
 
 		// 门口冒一下云气，像被咳出来
 		level.sendParticles(ParticleTypes.CLOUD,

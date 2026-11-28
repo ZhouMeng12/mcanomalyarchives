@@ -96,7 +96,14 @@ public final class TaczCompat {
                 // setFireMode(ItemStack, FireMode) — FireMode 是枚举，需反射获取 AUTO 值
                 Class<?> fireModeClass = Class.forName("com.tacz.guns.api.item.gun.FireMode");
                 Method setFireMode = igun.getClass().getMethod("setFireMode", ItemStack.class, fireModeClass);
-                Object autoMode = fireModeClass.getMethod("valueOf", String.class).invoke(null, "AUTO");
+                Object autoMode = fireModeClass.getMethod("valueOf", String.class).invoke(null, "SEMI");
+                Object index=((java.util.Optional<?>)Class.forName("com.tacz.guns.api.TimelessAPI")
+                    .getMethod("getCommonGunIndex",ResourceLocation.class).invoke(null,ResourceLocation.parse(gunId))).orElse(null);
+                if(index!=null) {
+                    Object data=index.getClass().getMethod("getGunData").invoke(index);
+                    Object modes=data.getClass().getMethod("getFireModeSet").invoke(data);
+                    if(modes instanceof java.util.Collection<?> modesList && !modesList.isEmpty()) autoMode=modesList.iterator().next();
+                }
                 setFireMode.invoke(igun, stack, autoMode);
             }
         } catch (Exception e) {
@@ -134,7 +141,7 @@ public final class TaczCompat {
                 Class<?> igunClass = Class.forName("com.tacz.guns.api.item.IGun");
                 getCurrentAmmoCountMethod = igunClass.getMethod("getCurrentAmmoCount", ItemStack.class);
             }
-            Object result = getCurrentAmmoCountMethod.invoke(null, stack);
+            Object result = getCurrentAmmoCountMethod.invoke(gun(stack), stack);
             return result instanceof Integer i ? i : 0;
         } catch (Exception ignored) {
             return 0;
@@ -151,7 +158,7 @@ public final class TaczCompat {
                 Class<?> igunClass = Class.forName("com.tacz.guns.api.item.IGun");
                 getGunIdMethod = igunClass.getMethod("getGunId", ItemStack.class);
             }
-            Object result = getGunIdMethod.invoke(null, stack);
+            Object result = getGunIdMethod.invoke(gun(stack), stack);
             return result != null ? result.toString() : "";
         } catch (Exception ignored) {
             return "";
@@ -248,7 +255,8 @@ public final class TaczCompat {
      * 给枪械填满弹药（设为大值，实体无限弹药）。
      */
     public static void refillAmmo(ItemStack stack) {
-        setAmmo(stack, 999);
+        int capacity = getMaxAmmo(stack);
+        if (capacity > 0) setAmmo(stack, capacity);
     }
 
     // ==================== IGunOperator 实体射击 ====================
@@ -268,7 +276,8 @@ public final class TaczCompat {
                     (Supplier<Float>) () -> yaw);
             return result != null ? result.toString() : null;
         } catch (Exception ignored) {
-            shootMethod = null; // 重置缓存，可能 ClassLoader 变化
+            if(REPORTED.add("shoot")) LOG.warn("TACZ shoot API failed", ignored);
+            shootMethod = null; // retry only after AI backoff
             return null;
         }
     }
@@ -293,6 +302,7 @@ public final class TaczCompat {
         try {
             Method m = entity.getClass().getMethod("getSynReloadState");
             Object state = m.invoke(entity);
+            state = state.getClass().getMethod("getStateType").invoke(state);
             Method isReloading = state.getClass().getMethod("isReloading");
             Object result = isReloading.invoke(state);
             return result instanceof Boolean b && b;
@@ -313,4 +323,61 @@ public final class TaczCompat {
         } catch (Exception ignored) {
         }
     }
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(TaczCompat.class);
+    private static final java.util.Set<String> REPORTED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static Object gun(ItemStack stack) throws ReflectiveOperationException {
+        return Class.forName("com.tacz.guns.api.item.IGun").getMethod("getIGunOrNull", ItemStack.class).invoke(null, stack);
+    }
+    public static Object operator(LivingEntity entity, String method, Class<?>[] types, Object... args) {
+        if (!isAvailable()) return null;
+        try { return Class.forName("com.tacz.guns.api.entity.IGunOperator").getMethod(method, types).invoke(entity, args); }
+        catch (ReflectiveOperationException | LinkageError e) {
+            if (REPORTED.add(method)) LOG.warn("TACZ operator failed: {}", method, e);
+            return null;
+        }
+    }
+    public static void aim(LivingEntity e, boolean aim) {
+        Object current=operator(e,"getSynIsAiming",new Class<?>[0]);
+        if(!(current instanceof Boolean b) || b!=aim) operator(e, "aim", new Class<?>[]{boolean.class}, aim);
+    }
+    public static void draw(LivingEntity e) { operator(e, "draw", new Class<?>[]{Supplier.class}, (Supplier<ItemStack>)e::getMainHandItem); }
+    public static void bolt(LivingEntity e) { operator(e, "bolt", new Class<?>[0]); }
+    public static void stop(LivingEntity e) { aim(e, false); operator(e, "cancelReload", new Class<?>[0]); }
+    public static void reserveAmmo(ItemStack stack) {
+        try { Object g = gun(stack); if(g != null) g.getClass().getMethod("setDummyAmmoAmount", ItemStack.class, int.class).invoke(g, stack, 999); }
+        catch (ReflectiveOperationException | LinkageError e) { if(REPORTED.add("reserve")) LOG.warn("TACZ reserve unavailable", e); }
+    }
+    public static boolean hasChamberedRound(ItemStack stack) {
+        try { Object g=gun(stack); return g != null && Boolean.TRUE.equals(g.getClass().getMethod("hasBulletInBarrel", ItemStack.class).invoke(g, stack)); }
+        catch (ReflectiveOperationException | LinkageError e) { return false; }
+    }
+
+    public static String gunType(ItemStack stack) {
+        try {
+            Object index=((java.util.Optional<?>)Class.forName("com.tacz.guns.api.TimelessAPI")
+                .getMethod("getCommonGunIndex",ResourceLocation.class).invoke(null,ResourceLocation.parse(getGunId(stack)))).orElse(null);
+            return index==null?"rifle":String.valueOf(index.getClass().getMethod("getType").invoke(index));
+        } catch (ReflectiveOperationException | IllegalArgumentException | LinkageError e) { return "rifle"; }
+    }
+    public static String fireMode(ItemStack stack) {
+        try { Object g=gun(stack); return String.valueOf(g.getClass().getMethod("getFireMode",ItemStack.class).invoke(g,stack)); }
+        catch (ReflectiveOperationException | LinkageError e) { return "SEMI"; }
+    }
+
+    public static int gunTimeTicks(ItemStack stack,String method,int fallback) {
+        try {
+            Object index=((java.util.Optional<?>)Class.forName("com.tacz.guns.api.TimelessAPI").getMethod("getCommonGunIndex",ResourceLocation.class)
+                .invoke(null,ResourceLocation.parse(getGunId(stack)))).orElse(null);
+            if(index==null) return fallback;
+            Object data=index.getClass().getMethod("getGunData").invoke(index);
+            return Math.max(1,Math.round(((Number)data.getClass().getMethod(method).invoke(data)).floatValue()*20)+1);
+        } catch(ReflectiveOperationException | LinkageError | IllegalArgumentException e) { return fallback; }
+    }
+
+    public static long reloadCountdown(LivingEntity entity) {
+        Object state=operator(entity,"getSynReloadState",new Class<?>[0]);
+        try { return state==null?-1:((Number)state.getClass().getMethod("getCountDown").invoke(state)).longValue(); }
+        catch(ReflectiveOperationException e) { return -1; }
+    }
+
 }

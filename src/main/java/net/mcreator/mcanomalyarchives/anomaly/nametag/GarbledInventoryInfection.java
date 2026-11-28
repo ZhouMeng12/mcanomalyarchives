@@ -60,19 +60,21 @@ public final class GarbledInventoryInfection {
 		AbstractContainerMenu menu = player.containerMenu;
 		boolean containsSource = false;
 		for (Slot slot : menu.slots) {
-			if (slot.hasItem() && slot.getItem().is(McanomalyarchivesModItems.UO002_GARBLED.get())) {
+			if (realSlot(slot) && isSource(slot.getItem())) {
 				containsSource = true;
 				break;
 			}
 		}
-		if (!containsSource) return;
+		if(!containsSource)containsSource=isSource(menu.getCarried());
+        if (!containsSource) {NEXT_INFECTION.put(id,now+INITIAL_INFECTION_DELAY_TICKS);return;}
 
 		for (Slot slot : menu.slots) {
-			if (!slot.hasItem() || slot.getItem().is(McanomalyarchivesModItems.UO002_GARBLED.get())) continue;
+			if (!realSlot(slot) || !slot.mayPickup(player) || !slot.hasItem() || isSource(slot.getItem())) continue;
 			ItemStack current = slot.getItem();
 			slot.set(UO002GarbledItem.createRandomStack(current.getCount()));
 			slot.setChanged();
 			menu.broadcastChanges();
+            net.mcreator.mcanomalyarchives.audio.AnomalyAudio.play(player.level(),player.blockPosition(),"infection",net.minecraft.sounds.SoundSource.PLAYERS,.45f,1f);
 			net.mcreator.mcanomalyarchives.codex.CodexObservations.record(player, "garbled_spread");
 			NEXT_INFECTION.put(id, now + INFECTION_INTERVAL_TICKS);
 			return;
@@ -80,12 +82,31 @@ public final class GarbledInventoryInfection {
 		NEXT_INFECTION.put(id, now + INFECTION_INTERVAL_TICKS);
 	}
 
+    public static boolean isSource(ItemStack stack){
+        return !stack.isEmpty() && (stack.is(McanomalyarchivesModItems.UO002_GARBLED.get())
+            || stack.is(net.mcreator.mcanomalyarchives.init.McanomalyarchivesModBlocks.UO002_MISPLACED.get().asItem()));
+    }
+    private static boolean realSlot(Slot slot){
+        // Crafting/result previews and read-only display containers are never storage.
+        return !(slot instanceof net.minecraft.world.inventory.ResultSlot)
+            && !(slot.container instanceof net.minecraft.world.inventory.ResultContainer)
+            && (slot.container instanceof net.minecraft.world.entity.player.Inventory
+                || slot.mayPlace(new ItemStack(McanomalyarchivesModItems.UO002_GARBLED.get())));
+    }
+
 	@SubscribeEvent
 	public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
 		UUID id = event.getEntity().getUUID();
 		OPEN_UNTIL.remove(id);
 		NEXT_INFECTION.remove(id);
 	}
+
+    @SubscribeEvent public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event){
+        if(event.getEntity() instanceof ServerPlayer player)setGuiOpen(player,false);
+    }
+    @SubscribeEvent public static void clone(PlayerEvent.Clone event){
+        if(event.getEntity() instanceof ServerPlayer player)setGuiOpen(player,false);
+    }
 
 	@SubscribeEvent
 	public static void onServerStopped(ServerStoppedEvent event) {

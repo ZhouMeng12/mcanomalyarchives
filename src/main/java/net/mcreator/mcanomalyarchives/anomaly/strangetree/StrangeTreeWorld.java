@@ -331,6 +331,7 @@ final class StrangeTreeWorld {
 	}
 
 	static void quake(StrangeTreeEntity tree, float amplitude, int duration) {
-		PacketDistributor.sendToPlayersTrackingEntityAndSelf(tree, new StrangeTreeQuakePacket(amplitude, duration));
+		if (amplitude >= .12f) net.mcreator.mcanomalyarchives.audio.AnomalyAudio.play(tree.level(),tree.blockPosition(),"tree_shift",net.minecraft.sounds.SoundSource.HOSTILE,1.2f,.85f);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(tree, new StrangeTreeQuakePacket(amplitude, duration));
 	}
 }

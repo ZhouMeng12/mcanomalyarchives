@@ -39,6 +39,10 @@ public final class EarthCheckpoint extends SavedData {
         data.center=center.immutable(); data.snapshot=snapshot; data.blocks.clear(); data.age=0; data.charged=false; data.disc=null; data.jukebox=null;
         data.setDirty();
     }
+    public static void expire(ServerLevel level) {
+        var d=get(level); if(d.working)return;
+        d.snapshot=null; d.blocks.clear(); d.activationDisc=new CompoundTag(); d.previewStarts.clear(); d.setDirty();
+    }
     public static boolean busy(ServerLevel level) { return get(level).working; }
     public static boolean frozen(ServerLevel level, BlockPos pos) {
         var d=get(level); return d.working && d.center!=null && horizontal(d.center,pos)<=256L*256;
@@ -51,6 +55,9 @@ public final class EarthCheckpoint extends SavedData {
     }
     public static boolean activate(ServerLevel level, JukeboxBlockEntity box) {
         var d=get(level);
+        if(d.working)return true;
+        var event=EarthService.snapshot(level);
+        if(event==null || !EarthRules.canRecall(event.age())) { expire(level); return false; }
         if(d.snapshot==null || d.center.distSqr(box.getBlockPos())>256L*256) return false;
         if(d.working) return true;
         if(box.getTheItem().isEmpty()) return true;
@@ -83,7 +90,7 @@ public final class EarthCheckpoint extends SavedData {
         d.age++; d.setDirty();
         float progress=EarthRecallVisual.progress(d.age,d.initialBlocks,d.blocks.size());
         List<RewindVisualPacket.Pose> poses=d.preview(level,progress);
-        for(ServerPlayer p:level.players()) if(p.distanceToSqr(Vec3.atCenterOf(d.center))<=320*320)
+        for(ServerPlayer p:level.players()) if(p.distanceToSqr(Vec3.atCenterOf(d.center))<=768*768)
             PacketDistributor.sendToPlayer(p,new RewindVisualPacket(d.center,EarthRecallVisual.packetAge(d.age,progress),poses,256));
         EarthService.previewRecall(level,d.center,d.previewEarthAge,progress);
         if(d.age<20) return true;
@@ -104,7 +111,7 @@ public final class EarthCheckpoint extends SavedData {
         for(ServerPlayer p:level.players()) {
             for(int i=0;i<p.getInventory().getContainerSize();i++) NegativeMusicDiscItem.synchronize(p.getInventory().getItem(i),level);
             for(int i=0;i<p.getEnderChestInventory().getContainerSize();i++) NegativeMusicDiscItem.synchronize(p.getEnderChestInventory().getItem(i),level);
-            if(p.distanceToSqr(Vec3.atCenterOf(d.center))<=320*320) {
+            if(p.distanceToSqr(Vec3.atCenterOf(d.center))<=768*768) {
                 CodexObservations.record(p,"earth_rewind"); CodexObservations.record(p,"negative_disc_rewind");
                 if(DiscUsageData.get(level).used(d.disc)>=DiscUsageData.MAX_USES) ArchiveAdvancements.award(p,"disc_spent");
                 PacketDistributor.sendToPlayer(p,new RewindVisualPacket(d.center,60,List.of(),256));

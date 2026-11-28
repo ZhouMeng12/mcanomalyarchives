@@ -85,13 +85,63 @@ import org.slf4j.LoggerFactory;
 
 public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	private static final Logger LOGGER = LoggerFactory.getLogger(AnbulaEntity.class);
-	private static final int BERSERK_COOLDOWN = 1200;
+	private static final int BERSERK_COOLDOWN = 240;
 	private static final int BERSERK_ATTACK_RANGE = 16;
 	private static final int MAX_WEAPONS = 4;
 
 	private int berserkTicks = 0;
 	private int berserkCooldown = 0;
 	private boolean isBerserk = false;
+    private boolean combatActive;
+    private boolean lastStandUsed;
+    private boolean lastStandHealthPending;
+    private ItemStack storedShield=ItemStack.EMPTY;
+    private int lastThreatTick, lastHitTick = -1000, hitStreak, recoveryTicks;
+    private Vec3 combatOrigin;
+    private int strandedTicks;
+    private Vec3 lastCombatPosition;
+    private int counterUntil, nextCounter;
+    public void readyCounter() { if(tickCount>=nextCounter) { counterUntil=tickCount+12; nextCounter=tickCount+60; } }
+    public boolean consumeCounter() { boolean ready=counterUntil>tickCount; counterUntil=0; return ready; }
+    private static final EntityDataAccessor<Boolean> DATA_RAGE = SynchedEntityData.defineId(AnbulaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_ACTION = SynchedEntityData.defineId(AnbulaEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Long> DATA_ACTION_TIME = SynchedEntityData.defineId(AnbulaEntity.class, EntityDataSerializers.LONG);
+    public int combatAction() { return entityData.get(DATA_ACTION); }
+    public float actionAge(float partial) { return (float)(level().getGameTime() - entityData.get(DATA_ACTION_TIME)) + partial; }
+    public void action(int action) {
+        if (!level().isClientSide()) { entityData.set(DATA_ACTION_TIME, level().getGameTime()); entityData.set(DATA_ACTION, action); }
+    }
+    public boolean isCombatActive() { return combatActive && !isFaint(); }
+    public boolean isRecoveringMove() { return combatAction()==9 && actionAge(0)<12 || combatAction()==13 && actionAge(0)<10; }
+    public boolean validEnemy(LivingEntity e) {
+        return e != null && e.isAlive() && e != this && !isOwner(e) && !isAlliedTo(e)
+            && !(e instanceof AnbulaEntity)
+            && !(e instanceof Player p && (p.isSpectator() || p.getAbilities().instabuild))
+            && !(e instanceof net.minecraft.world.entity.TamableAnimal t && ownerUUID != null && ownerUUID.equals(t.getOwnerUUID()))
+            && !(e instanceof ArchiveCrewEntity) && !(e instanceof SvanEntity);
+    }
+    public boolean battleTarget(LivingEntity e) {
+        return validEnemy(e) && (e == getTarget() || (e == getLastHurtByMob() && tickCount - getLastHurtByMobTimestamp() < 100)
+            || e instanceof Mob m && (m.getTarget() == this || isOwner(m.getTarget())));
+    }
+    public void engage(LivingEntity target, boolean rage) {
+        if (isFaint() || !validEnemy(target)) return;
+        if (!combatActive) { preBerserkState = getMobState(); combatOrigin = position(); }
+        combatActive = true; lastThreatTick = tickCount; strandedTicks=0;
+        setMobState(STATE_WANDER); setTarget(target);
+        int gunSlot=findGunSlot();
+        if(gunSlot>=0) activeWeaponSlot=gunSlot;
+        syncActiveWeapon();
+        if (rage) enterBerserk();
+    }
+    public boolean canPursue(LivingEntity target) {
+        if (!validEnemy(target)) return false;
+        LivingEntity owner = ownerUUID == null ? null : level().getPlayerByUUID(ownerUUID);
+        Vec3 anchor = preBerserkState == STATE_STAY ? combatOrigin : owner != null ? owner.position() : combatOrigin;
+        double limit = preBerserkState == STATE_STAY ? 12 : 28;
+        return anchor == null || target.position().distanceToSqr(anchor) <= limit * limit;
+    }
+
 	/** 进入狂暴前的移动状态，狂暴结束后恢复（保持跟随等） */
 	private int preBerserkState = STATE_WANDER;
 	/** 忠诚主人 UUID（金苹果驯服后永久保存，可空） */
@@ -197,8 +247,15 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	}
 
 	public boolean isBerserk() {
-		return isBerserk;
+		return this.entityData.get(DATA_RAGE);
 	}
+
+    @Override
+    public boolean canBeAffected(net.minecraft.world.effect.MobEffectInstance effect) {
+        return !effect.is(net.mcreator.mcanomalyarchives.init.McanomalyarchivesModMobEffects.ADDICTE)
+            && !effect.is(net.mcreator.mcanomalyarchives.init.McanomalyarchivesModMobEffects.SAD)
+            && super.canBeAffected(effect);
+    }
 
 	@Override
 	public void checkDespawn() {
@@ -307,12 +364,28 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 
 	/** 仅在狂暴模式才同步武器到主手，非狂暴模式清空主手 */
 	private void syncActiveWeapon() {
-		if (isBerserk && activeWeaponSlot >= 0 && activeWeaponSlot < weaponInventory.size()) {
+		if (combatActive && activeWeaponSlot >= 0 && activeWeaponSlot < weaponInventory.size()) {
 			this.setItemSlot(EquipmentSlot.MAINHAND, weaponInventory.get(activeWeaponSlot));
 		} else {
 			this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		}
+        syncShield();
 	}
+
+    /** Keep the exact stack (including durability/components); never manufacture replacement shields. */
+    private void syncShield() {
+        if(level().isClientSide()) return;
+        boolean equip=net.mcreator.mcanomalyarchives.entity.ai.AnbulaEquipmentRules.showShield(combatActive,isFaint(),TaczCompat.isGun(getMainHandItem()));
+        ItemStack offhand=getOffhandItem();
+        if(!equip && offhand.getItem() instanceof net.minecraft.world.item.ShieldItem && storedShield.isEmpty()) {
+            if(isUsingItem() && getUsedItemHand()==InteractionHand.OFF_HAND) stopUsingItem();
+            storedShield=offhand;
+            setItemSlot(EquipmentSlot.OFFHAND,ItemStack.EMPTY);
+        } else if(equip && offhand.isEmpty() && !storedShield.isEmpty()) {
+            setItemSlot(EquipmentSlot.OFFHAND,storedShield);
+            storedShield=ItemStack.EMPTY;
+        }
+    }
 
 	public void dropAllWeapons() {
 		if (this.level() instanceof ServerLevel) {
@@ -356,7 +429,12 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	}
 
 	/** 找到第一个远程武器的索引（优先 TACZ 枪械 > 弓 > 弩） */
-	public int findRangedSlot() {
+    public int findGunSlot() {
+        for(int i=0;i<weaponInventory.size();i++) if(TaczCompat.isGun(weaponInventory.get(i))) return i;
+        return -1;
+    }
+    public boolean hasGun() { return findGunSlot()>=0; }
+    public int findRangedSlot() {
 		// 优先 TACZ 枪械
 		for (int i = 0; i < weaponInventory.size(); i++) {
 			if (TaczCompat.isGun(weaponInventory.get(i))) return i;
@@ -385,13 +463,16 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 
 	@Override
 	protected boolean canInteract() {
-		return !isBerserk && !isFaint();
+		return !combatActive && !isFaint();
 	}
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(DATA_FAINT, false);
+        builder.define(DATA_RAGE, false);
+        builder.define(DATA_ACTION, 0);
+        builder.define(DATA_ACTION_TIME, 0L);
 	}
 
 	public AnbulaEntity(EntityType<AnbulaEntity> type, Level world) {
@@ -422,12 +503,15 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		this.setDropChance(EquipmentSlot.CHEST, 0.0F);
 		this.setDropChance(EquipmentSlot.LEGS, 0.0F);
 		this.setDropChance(EquipmentSlot.FEET, 0.0F);
+        if(storedShield.isEmpty() && getOffhandItem().isEmpty()) storedShield=new ItemStack(Items.SHIELD);
+        this.setDropChance(EquipmentSlot.OFFHAND,0.0F);
 		// 武器仅在狂暴模式显示，初始清空
 		this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 		this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
 		// 武器背包：钻石剑(近战) + AK47(有TACZ时)/弓(无TACZ时)，可随意切换
 		if (weaponInventory.isEmpty()) {
-			weaponInventory.add(new ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+			weaponInventory.add(new ItemStack(Items.DIAMOND_AXE));
+            weaponInventory.add(new ItemStack(Items.DIAMOND_SWORD));
 			if (TaczCompat.isAvailable()) {
 				ItemStack akStack = TaczCompat.createGunStack("tacz:ak47");
 				if (!akStack.isEmpty()) {
@@ -441,7 +525,7 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 			} else {
 				weaponInventory.add(new ItemStack(net.minecraft.world.item.Items.BOW));
 			}
-			activeWeaponSlot = TaczCompat.isAvailable() ? 1 : 0; // 有 TACZ 时默认持枪
+			activeWeaponSlot = findGunSlot() >= 0 ? findGunSlot() : findBestMeleeSlot(); // 枪优先，否则钻石斧
 		}
 	}
 
@@ -537,8 +621,8 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	@Override
 	protected void registerGoals() {
 		this.goalSelector.addGoal(0, new FloatGoal(this));
-		this.goalSelector.addGoal(1, new AnbulaChargeGoal(this));
-		this.goalSelector.addGoal(2, new AnbulaDodgeGoal(this));
+		this.goalSelector.addGoal(2, new AnbulaChargeGoal(this));
+		this.goalSelector.addGoal(1, new AnbulaDodgeGoal(this));
 		this.goalSelector.addGoal(3, new AnbulaTaczGoal(this));
 		this.goalSelector.addGoal(3, new AnbulaRangedAttackGoal(this, 1.0, 20, 15.0F));
 		this.meleeGoal = new AnbulaMeleeGoal(this, 1.2, true) {
@@ -549,7 +633,7 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		};
 		this.goalSelector.addGoal(4, this.meleeGoal);
 		this.goalSelector.addGoal(5, new SwitchWeaponGoal(this));
-		this.goalSelector.addGoal(6, new AnbulaBlockGoal(this));
+		this.goalSelector.addGoal(2, new AnbulaBlockGoal(this));
 		this.goalSelector.addGoal(7, new PickupWeaponGoal(this));
 		this.goalSelector.addGoal(8, new WatchCornPoppyGoal(this));
 		this.goalSelector.addGoal(9, new StayGoal(this));
@@ -564,7 +648,7 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		this.targetSelector.addGoal(2, new HurtByTargetGoal(this) {
 			@Override
 			public boolean canUse() {
-				if (!isBerserk() || isFaint()) return false;
+				if (!isCombatActive()) return false;
 				// 忠诚主人攻击不索敌
 				if (this.mob.getLastHurtByMob() instanceof net.minecraft.world.entity.player.Player player && isOwner(player)) {
 					return false;
@@ -573,10 +657,10 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 			}
 		});
 
-		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 5, false, false, null) {
+		this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 5, true, true, this::battleTarget) {
 			@Override
 			public boolean canUse() {
-				if (!isBerserk() || isFaint()) return false;
+				if (!isCombatActive()) return false;
 				return super.canUse();
 			}
 
@@ -600,7 +684,8 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	}
 
 	@Override
-	public InteractionResult mobInteract(Player player, InteractionHand hand) {
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if(!isAlive()) return InteractionResult.PASS;
 		if (this.level().isClientSide() || hand != InteractionHand.MAIN_HAND) {
 			return super.mobInteract(player, hand);
 		}
@@ -631,18 +716,32 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		return super.mobInteract(player, hand);
 	}
 
-	@Override
-	public boolean hurt(DamageSource source, float amount) {
-		// 受击时进入狂暴模式（忠诚主人攻击除外；创造模式玩家不触发也不锁定）
-		if (!isBerserk() && !isFaint() && source.getEntity() instanceof LivingEntity attacker && !isOwner(attacker)) {
-			boolean creativeAttacker = attacker instanceof Player p && p.getAbilities().instabuild;
-			if (!creativeAttacker) {
-				enterBerserk();
-				this.setTarget(attacker);
-			}
-		}
-		return super.hurt(source, amount);
-	}
+    public float protectLastStand(float damage) {
+        if(net.mcreator.mcanomalyarchives.entity.ai.AnbulaLastStandRules.trigger(lastStandUsed,getHealth(),getAbsorptionAmount(),damage)) {
+            float capped=net.mcreator.mcanomalyarchives.entity.ai.AnbulaLastStandRules.cappedDamage(getHealth(),getAbsorptionAmount(),damage);
+            lastStandUsed=true;
+            lastStandHealthPending=true;
+            enterFaint();
+            return capped;
+        }
+        return damage;
+    }
+    /** Runs after the triggering hit finishes subtracting health; exactly one refill, no downed lock. */
+    public void completeLastStandHealth() {
+        if(!lastStandHealthPending) return;
+        lastStandHealthPending=false;
+        if(!isRemoved()) setHealth(Math.max(getHealth(),net.mcreator.mcanomalyarchives.entity.ai.AnbulaLastStandRules.recoveryHealth(getMaxHealth())));
+    }
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean damaged = super.hurt(source, amount);
+        if (damaged && !level().isClientSide() && !isFaint() && source.getEntity() instanceof LivingEntity attacker && validEnemy(attacker)) {
+            hitStreak = tickCount - lastHitTick <= 60 ? hitStreak + 1 : 1;
+            lastHitTick = tickCount;
+            engage(attacker, net.mcreator.mcanomalyarchives.entity.ai.AnbulaCombatRules.rage(berserkCooldown, hitStreak, amount, getMaxHealth(), isMajorThreat(attacker)));
+        }
+        return damaged;
+    }
 
 	@Override
 	public boolean doHurtTarget(Entity target) {
@@ -653,97 +752,75 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		return hurt;
 	}
 
-	@Override
-	public void tick() {
-		super.tick();
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide() || !isAlive()) return;
+        syncShield();
+        if (berserkCooldown > 0) berserkCooldown--;
+        if (isFaint()) {
+            faintTicks++;
+            if(!hasEffect(MobEffects.DAMAGE_RESISTANCE)) addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,100,FAINT_RESISTANCE_AMPLIFIER,false,true));
+            if(combatAction()==10 && actionAge(0)==12) refreshDimensions();
+            getNavigation().stop();
+            if (onGround() && !isInWater() && !onClimbable()) {
+                if (combatAction() != 10 && combatAction() != 11 && combatAction() != 12) action(10);
+                if (combatAction() == 10 && actionAge(0) >= 22) { action(11); refreshDimensions(); }
+            }
+            if(faintTicks%100==0 && recoveryTicks==0) heal(1);
+            boolean recovered=net.mcreator.mcanomalyarchives.entity.ai.AnbulaCombatRules.finishRecovery(faintTicks,getHealth(),getMaxHealth());
+            if(combatAction()==11 && recovered && canStandUp()) { action(12); recoveryTicks=1; }
 
-		// 客户端动画状态管理
-		if (this.level().isClientSide()) {
-			if (this.isFaint()) {
-				this.animationState.startIfStopped(this.tickCount);
-			} else {
-				this.animationState.stop();
-			}
-			return;
-		}
+            if (recoveryTicks > 0) {
+                if (!canStandUp() || !recovered) { recoveryTicks = 0; action(11); }
+                else if (++recoveryTicks >= 32) exitFaint();
+            }
+            return;
+        }
 
-		if (isFaint()) {
-			faintTicks++;
-			if (!this.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
-				this.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, FAINT_RESISTANCE_AMPLIFIER, false, true));
-			}
-			this.setDeltaMovement(0, 0, 0);
-			if (faintTicks == 1 || faintTicks % 20 == 0) {
-				AABB current = this.getBoundingBox();
-				double cx = (current.minX + current.maxX) / 2.0;
-				double cy = current.minY;
-				double cz = (current.minZ + current.maxZ) / 2.0;
-				this.setBoundingBox(new AABB(cx - 0.9, cy, cz - 0.9, cx + 0.9, cy + 0.6, cz + 0.9));
-			}
-			if (faintTicks % 100 == 0) {
-				this.heal(1);
-			}
-			if (this.getHealth() >= this.getMaxHealth() || faintTicks >= FAINT_MAX_DURATION) {
-				exitFaint();
-			}
-			return;
-		}
-
-		if (this.getHealth() / this.getMaxHealth() < FAINT_HEALTH_THRESHOLD) {
-			enterFaint();
-			return;
-		}
-
-		if (berserkCooldown > 0) {
-			berserkCooldown--;
-		}
-
-		if (isBerserk) {
-			berserkTicks++;
-			applyBerserkEffects();
-			// 创造模式玩家不会被狂暴锁定（中途切创造也立即解除锁定）
-			if (this.getTarget() instanceof Player creative && creative.getAbilities().instabuild) {
-				this.setTarget(null);
-			}
-			// 周围没有可攻击目标时自动退出狂暴
-			if (berserkTicks % 10 == 0 && !hasAttackableTargetNearby()) {
-				exitBerserk();
-			}
-		} else {
-			evaluateThreats();
-		}
-	}
-
-	private void evaluateThreats() {
-		if (isBerserk() || isFaint() || berserkCooldown > 0) return;
-
-		threatTicker++;
-		if (threatTicker < 20) return;
-		threatTicker = 0;
-
-		AABB scanBox = this.getBoundingBox().inflate(12.0);
-		List<LivingEntity> threats = this.level().getEntitiesOfClass(LivingEntity.class, scanBox,
-				e -> e != this && e.isAlive() && isMajorThreat(e));
-
-		if (!threats.isEmpty()) {
-			enterBerserk();
-			LivingEntity closest = threats.stream()
-					.min((a, b) -> Double.compare(this.distanceToSqr(a), this.distanceToSqr(b)))
-					.orElse(null);
-			if (closest != null) {
-				this.setTarget(closest);
-			}
-		}
-	}
-
-	/** 16 格内是否存在可攻击目标（狂暴持续判定） */
-	private boolean hasAttackableTargetNearby() {
-		LivingEntity target = this.getTarget();
-		if (target != null && target.isAlive() && this.distanceToSqr(target) <= 16.0 * 16.0) return true;
-		AABB box = this.getBoundingBox().inflate(16.0);
-		return !this.level().getEntitiesOfClass(LivingEntity.class, box,
-				e -> e != this && e.isAlive() && (e instanceof Enemy || isMajorThreat(e))).isEmpty();
-	}
+        if ((combatAction() == 9 && actionAge(0) >= 12) || (combatAction()==13 && actionAge(0)>=10)) action(0);
+        if (combatActive) {
+            LivingEntity target = getTarget();
+            if (target != null && (!battleTarget(target) || !canPursue(target))) setTarget(null);
+            target = getTarget();
+            if (target != null && getSensing().hasLineOfSight(target) && distanceToSqr(target) <= 32 * 32) lastThreatTick = tickCount;
+            if(target!=null && !TaczCompat.isGun(getMainHandItem()) && distanceToSqr(target)>6) {
+                if(lastCombatPosition!=null && position().distanceToSqr(lastCombatPosition)<.0025) strandedTicks++;
+                else strandedTicks=0;
+            } else strandedTicks=0;
+            lastCombatPosition=position();
+            if (tickCount - lastThreatTick > 100 || strandedTicks>100) exitBerserk();
+            else if (isBerserk) { berserkTicks++; applyBerserkEffects(); }
+        } else evaluateThreats();
+    }
+    private void evaluateThreats() {
+        if (++threatTicker < 20) return;
+        threatTicker = 0;
+        level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(12), e -> battleTarget(e) && getSensing().hasLineOfSight(e)).stream()
+            .min(java.util.Comparator.comparingDouble(this::distanceToSqr))
+            .ifPresent(e -> engage(e, berserkCooldown == 0 && isMajorThreat(e)));
+    }
+    @Override
+    public boolean fudgePositionAfterSizeChange(net.minecraft.world.entity.EntityDimensions previous) {
+        // Shrinking height while widening used to raise feet by (standingHeight-proneHeight)/2.
+        if(net.mcreator.mcanomalyarchives.entity.ai.AnbulaEquipmentRules.preserveFeet(isFaint(),previous.height())) return false;
+        return super.fudgePositionAfterSizeChange(previous);
+    }
+    @Override
+    public boolean isControlledByLocalInstance() {
+        // NoAI disables decision making, but a fainted entity must still fall and settle on the ground.
+        return !level().isClientSide() && isFaint() || super.isControlledByLocalInstance();
+    }
+    private boolean canStandUp() { return level().noCollision(this, getType().getDimensions().makeBoundingBox(position())); }
+    @Override
+    public net.minecraft.world.entity.EntityDimensions getDefaultDimensions(net.minecraft.world.entity.Pose pose) {
+        return isFaint() && (combatAction()==11 || combatAction()==12 || combatAction()==10 && actionAge(0)>=12) ? net.minecraft.world.entity.EntityDimensions.scalable(1.2f, .6f) : super.getDefaultDimensions(pose);
+    }
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_FAINT.equals(key) || DATA_ACTION.equals(key)) refreshDimensions();
+    }
 
 	private static boolean isMajorThreat(LivingEntity entity) {
 		return entity instanceof net.minecraft.world.entity.animal.IronGolem
@@ -753,7 +830,10 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 				|| entity instanceof net.minecraft.world.entity.monster.Ravager;
 	}
 
-	private void enterFaint() {
+    private void enterFaint() {
+        if (!combatActive) preBerserkState = getMobState();
+        goalSelector.getAvailableGoals().forEach(g -> { if(g.isRunning()) g.stop(); });
+        targetSelector.getAvailableGoals().forEach(g -> { if(g.isRunning()) g.stop(); });
 		if (isBerserk) {
 			removeBerserkEffects();
 			isBerserk = false;
@@ -761,8 +841,9 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 			berserkCooldown = BERSERK_COOLDOWN;
 			stopBerserkSound();
 		}
-		setFaint(true);
-		faintTicks = 0;
+        combatActive = false; entityData.set(DATA_RAGE, false); TaczCompat.stop(this);
+        setFaint(true); action(onGround() && !isInWater() && !onClimbable() ? 10 : 0);
+        faintTicks = 0; recoveryTicks = 0;
 		this.setTarget(null);
 		this.getNavigation().stop();
 		// setNoAi(true) 不会回调运行中 goal 的 stop()，需手动复位冲锋标志，
@@ -775,20 +856,18 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	}
 
 	private void exitFaint() {
-		setFaint(false);
-		faintTicks = 0;
-		this.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+        setFaint(false); action(0); recoveryTicks = 0; faintTicks = 0;
+        setMobState(preBerserkState); refreshDimensions();
+        this.removeEffect(MobEffects.DAMAGE_RESISTANCE);
 		this.setNoAi(false);
 	}
 
 	/** 进入狂暴模式（主人目标 AI 也会调用，故公开） */
 	public void enterBerserk() {
-		if (isFaint()) {
-			exitFaint();
-		}
-		if (!isBerserk) {
-			preBerserkState = getMobState(); // 保存狂暴前的状态，结束后恢复
-		}
+        if (isFaint() || isBerserk) return;
+        if (!combatActive) { preBerserkState = getMobState(); combatOrigin = position(); }
+        combatActive = true; entityData.set(DATA_RAGE, true);
+        action(13); getNavigation().stop();
 		isBerserk = true;
 		berserkTicks = 0;
 		soundPlayed = false;
@@ -798,8 +877,10 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		playBerserkSound();
 	}
 
-	private void exitBerserk() {
-		isBerserk = false;
+    private void exitBerserk() {
+        combatActive = false; entityData.set(DATA_RAGE, false); action(0);
+        TaczCompat.stop(this); getNavigation().stop();
+        isBerserk = false;
 		berserkTicks = 0;
 		berserkCooldown = BERSERK_COOLDOWN;
 		soundPlayed = false;
@@ -876,7 +957,14 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	}
 
 	@Override
-	public void die(DamageSource source) {
+    public void die(DamageSource source) {
+        // Fallback for direct health writes or damage hooks that bypass normal damage calculation.
+        if(!level().isClientSide() && !lastStandUsed) {
+            lastStandUsed=true;
+            setHealth(net.mcreator.mcanomalyarchives.entity.ai.AnbulaLastStandRules.recoveryHealth(getMaxHealth()));
+            if(!isFaint()) enterFaint();
+            return;
+        }
 		if (!this.level().isClientSide()) {
 			dropAllWeapons();
 			if (isBerserk) {
@@ -894,6 +982,10 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		super.addAdditionalSaveData(tag);
 		tag.putInt("IsFaint", isFaint() ? 1 : 0);
 		tag.putInt("FaintTicks", faintTicks);
+        tag.putBoolean("AnbulaLastStandUsed",lastStandUsed);
+        tag.putInt("PreCombatState",preBerserkState);
+        if(!storedShield.isEmpty()) tag.put("StoredShield",storedShield.save(registryAccess()));
+        else tag.remove("StoredShield");
 		tag.putInt("ActiveWeaponSlot", activeWeaponSlot);
 		ListTag listTag = new ListTag();
 		var registries = this.level().registryAccess();
@@ -916,10 +1008,14 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 	@Override
 	public void readAdditionalSaveData(CompoundTag tag) {
 		super.readAdditionalSaveData(tag);
+        storedShield=tag.contains("StoredShield")?ItemStack.parseOptional(registryAccess(),tag.getCompound("StoredShield")):ItemStack.EMPTY;
 		int faintVal = tag.getInt("IsFaint");
+        lastStandUsed=tag.getBoolean("AnbulaLastStandUsed") || faintVal==1;
+        preBerserkState=tag.contains("PreCombatState")?tag.getInt("PreCombatState"):getMobState();
 		if (faintVal == 1) {
 			setFaint(true);
 			faintTicks = tag.getInt("FaintTicks");
+            setNoAi(true); action(onGround() && !isInWater()?11:0);
 		} else {
 			setFaint(false);
 			faintTicks = 0;
@@ -974,13 +1070,6 @@ public class AnbulaEntity extends ControllableMonster implements GeoAnimatable {
 		return builder;
 	}
 
-	@Override
-	public boolean canAttack(LivingEntity target) {
-		if (isFaint()) return false;
-		if (isOwner(target)) return false;
-		if (isBerserk()) {
-			return target.isAlive() && target != this && !(target instanceof AnbulaEntity);
-		}
-		return false;
-	}
+    @Override
+    public boolean canAttack(LivingEntity target) { return isCombatActive() && battleTarget(target) && canPursue(target); }
 }

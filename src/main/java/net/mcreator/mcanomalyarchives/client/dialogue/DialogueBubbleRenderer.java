@@ -28,7 +28,7 @@ public class DialogueBubbleRenderer {
 	private static final float MAX_DISTANCE = 24.0f;
 	private static final int IMAGE_SIZE = 40;
 	private static final int PADDING = 6;
-	private static final long FADE_MS = 500;
+	private static final long FADE_MS = 200;
 
 	public static void init() {
 		if (FMLEnvironment.dist.isClient()) {
@@ -112,8 +112,8 @@ public class DialogueBubbleRenderer {
 		int alpha = (int) (255 * Math.min(fadeIn, fadeOut));
 		if (alpha <= 0) return;
 
-		// 前 400ms 弹入缩放（0.75 → 1.0，围绕头顶锚点）
-		float scale = 0.75f + 0.25f * Math.min(1.0f, ageMs / 400f);
+		// 固定布局，只做透明度渐变，避免头顶气泡弹跳。
+		float scale = 1.0f;
 
 		Font font = mc.font;
 		int imageSize = bubble.image != null ? IMAGE_SIZE : 0;
@@ -123,7 +123,7 @@ public class DialogueBubbleRenderer {
 		// 无自定义名时按实体类型翻译（zh_cn 中文名）
 		String displayName = bubble.hasName ? bubble.speakerName : Component.translatable(entity.getType().getDescriptionId()).getString();
 
-		int innerWidth = Math.max(60, bubble.textWidth);
+		int innerWidth = Math.max(Math.max(60, bubble.textWidth), bubble.hasName ? font.width(displayName) : 0);
 		if (imageSize > 0) innerWidth += imageSize + 4;
 		int width = innerWidth + PADDING * 2;
 		int height = Math.max(textHeight, imageSize) + nameHeight + PADDING * 2;
@@ -133,10 +133,10 @@ public class DialogueBubbleRenderer {
 		x = Math.max(2, Math.min(x, graphics.guiWidth() - width - 2));
 		y = Math.max(2, Math.min(y, graphics.guiHeight() - height - 2));
 
-		int bgColor = withAlpha(0xFFFFFFFF, (int) (alpha * 0.92f));
-		int borderColor = withAlpha(0xFF6E6E6E, alpha);
+		int bgColor = withAlpha(0xFF111A24, (int) (alpha * 0.92f));
+		int borderColor = withAlpha(0xFFAA956F, alpha);
 
-		// 弹入缩放：以头顶锚点为原点整体缩放
+		// 统一绘制坐标
 		graphics.pose().pushPose();
 		graphics.pose().translate(cx, cy, 0);
 		graphics.pose().scale(scale, scale, 1);
@@ -165,11 +165,17 @@ public class DialogueBubbleRenderer {
 		int textX = x + PADDING + (imageSize > 0 ? imageSize + 4 : 0);
 		int textY = y + PADDING + nameHeight;
 		if (bubble.hasName) {
-			graphics.drawString(font, displayName, x + PADDING, y + PADDING, withAlpha(0xFF3A7BD5, alpha));
+			graphics.drawString(font, displayName, x + PADDING, y + PADDING, withAlpha(0xFFE4C38D, alpha));
 		}
-		for (int i = 0; i < bubble.lines.size(); i++) {
-			graphics.drawString(font, bubble.lines.get(i), textX, textY + i * lineHeight, withAlpha(bubble.color, alpha));
-		}
+		String visible = bubble.revealed ? bubble.text : bubble.typewriter.prefix(bubble.typewriter.countAt(nowMs-bubble.spawnAtMs,24));
+        int remaining=visible.length();
+        var fullLines=font.getSplitter().splitLines(bubble.text,DialogueClientState.MAX_TEXT_WIDTH,net.minecraft.network.chat.Style.EMPTY);
+        for (int i=0;i<fullLines.size();i++) {
+            String line=fullLines.get(i).getString();int end=Math.min(remaining,line.length());
+            if(end>0 && end<line.length() && Character.isHighSurrogate(line.charAt(end-1)))end--;
+            if(end>0)graphics.drawString(font,line.substring(0,end),textX,textY+i*lineHeight,withAlpha(0xFFEEE8DA,alpha));
+            remaining=Math.max(0,remaining-line.length());
+        }
 		if (bubble.image != null) {
 			graphics.blit(bubble.image, x + PADDING, y + PADDING + nameHeight,
 					0, 0, imageSize, imageSize, imageSize, imageSize);

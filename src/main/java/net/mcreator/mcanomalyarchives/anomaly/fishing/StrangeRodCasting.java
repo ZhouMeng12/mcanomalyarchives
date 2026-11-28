@@ -8,11 +8,17 @@ import net.minecraft.world.level.Level;
 
 /** 异常钓竿的抛竿会话；物品生成文件只负责调用这个入口。 */
 public final class StrangeRodCasting {
+	private static final String CAST_MARKER = "mcanomalyarchives:strange_rod_cast";
 	private StrangeRodCasting() { }
+
+	public static boolean isStrangeHook(FishingHook hook) {
+		return hook != null && hook.getPersistentData().getBoolean(CAST_MARKER);
+	}
 
 	public static void onCast(ServerPlayer player) {
 		FishingHook hook = player.fishing;
 		if (hook == null) return;
+		hook.getPersistentData().putBoolean(CAST_MARKER, true);
 		Level level = player.level();
 		// 绑定本次抛出的钩子；重抛、离线或换维度后，旧回调不能串到新钩子。
 		ServerTasks.scheduleForPlayer(player, 5, () -> {

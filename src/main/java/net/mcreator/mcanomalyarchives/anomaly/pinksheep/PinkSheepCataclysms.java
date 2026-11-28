@@ -84,7 +84,7 @@ public final class PinkSheepCataclysms {
 			anvil.disableDrop(); // 只砸人，不留方块
 			anvil.setDeltaMovement((player.getRandom().nextDouble() - 0.5) * 0.05, -0.6,
 					(player.getRandom().nextDouble() - 0.5) * 0.05);
-			level.addFreshEntity(anvil);
+			// FallingBlockEntity.fall already adds the entity to the level.
 		}
 		level.playSound(null, player.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.WEATHER, 2.0F,
 				0.6F);
@@ -137,7 +137,8 @@ public final class PinkSheepCataclysms {
 			DragonFireball fireball = EntityType.DRAGON_FIREBALL.create(level);
 			if (fireball == null)
 				continue;
-			fireball.setPos(spawn.x, spawn.y, spawn.z);
+			fireball.getPersistentData().putBoolean("PinkSheepLethalFireball",true);
+            fireball.setPos(spawn.x, spawn.y, spawn.z);
 			fireball.setDeltaMovement(aim.subtract(spawn).normalize().scale(0.9));
 			level.addFreshEntity(fireball);
 		}

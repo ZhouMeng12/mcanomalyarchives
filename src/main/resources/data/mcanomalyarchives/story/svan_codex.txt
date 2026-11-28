@@ -11,14 +11,16 @@
 #   跳转            -> 名字
 #   选项            [choice]  然后一行 "? 提问"，若干行 "- 选项 -> 目标标签"
 #   停顿 N tick     [wait: 40]
-#   动作            [take_book] 收走一本普通的书
-#                   [give_codex] 给出《见闻录》
+#   动作            [take_book] 检查原槽位的空白书（暂不扣除）
+#                   [give_codex] 同时扣书、给出《见闻录》并记录完成
+#                   [pose:nod / talk / shake / look_book / offer_book / idle / think / point_up / warn / shrug / explain] 下一句动作
 #                   [sound:minecraft:block.enchantment_table.use]
 #                   [unlock:UO-001] 解锁见闻录里的一条档案
 #   结束            [end]
 # ==============================================================
 
 [label: start]
+[pose:nod]
 斯万[图:mcanomalyarchives:item/anomalycodex]: 你好！
 斯万: 你见过它们了，对吧？那些难以解释的异常事物。
 [choice]
@@ -29,24 +31,30 @@
 
 [label: cloud]
 斯万: UO-001——伪云
+[pose:point_up]
 斯万: 它和普通的云长得一样，不过它专挑低处出现。
+[pose:think]
 斯万: 据说它和一个新的维度有关哦！
 -> middle
 
 [label: tree]
 斯万: UO-011——怪树
 斯万: 它平常静悄悄的，可当你砍的树太多...
+[pose:explain]
 斯万: 砍一棵，种一棵，你就会平安无事。
 -> middle
 
 [label: flower]
 斯万: UO-003——虞美人
+[pose:warn]
 斯万: 它确实很令人上瘾，但是你看太久会有不好的事发生。
+[pose:shrug]
 斯万: 不过你不看也不行，它会哭
 -> middle
 
 [label: middle]
 斯万: 问得好。
+[pose:think]
 斯万: 但你问到的，都只是碎片。
 斯万: 我们需要更加深入的研究它们。
 [choice]
@@ -55,19 +63,23 @@
 - 记得住又怎样？ -> pointless
 
 [label: remember]
+[pose:nod]
 斯万: 好！
 -> give
 
 [label: pointless]
+[pose:shake]
 斯万: 至少这可以让我们知道怎么应对它们。
 -> give
 
 [label: give]
 斯万: 把你的书给我一下。
+[pose:look_book]
 [take_book]
 [sound:minecraft:block.enchantment_table.use]
+[give_codex]
+[pose:offer_book]
 斯万: ……成了！
 斯万[图:mcanomalyarchives:item/anomalycodex]: 这是《见闻录》。往后你见过什么，会自动记录。
 斯万: 别弄丢了。它可不是什么常见的东西。
-[give_codex]
 [end]

@@ -21,7 +21,6 @@ public class SanityMonitorHudOverlay {
 
     private static final int FRAME_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFFFFFFF;
-    private static final int BG_COLOR = 0x08000000;
     private static final int HUD_MARGIN = 12;
 
     // Pixel circle: 12x12 logical pixels rendered at 2x scale = 24x24 canvas
@@ -45,7 +44,7 @@ public class SanityMonitorHudOverlay {
         {0,0,0,0,1,1,1,1,0,0,0,0},
     };
 
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm:ss");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm");
 
     public static void init() {
         if (FMLEnvironment.dist.isClient()) {
@@ -57,7 +56,7 @@ public class SanityMonitorHudOverlay {
     public void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null) return;
+        if (player == null || mc.options.hideGui) return;
         if (player.isSpectator()) return;
 
         ItemStack detector = SanityMonitorDetector.getDetectorItemStack(player);
@@ -79,9 +78,7 @@ public class SanityMonitorHudOverlay {
         int borderSize = 2;
         int m = HUD_MARGIN;
 
-        graphics.fill(m, m, w - m, h - m, BG_COLOR);
         drawBorder(graphics, borderSize, m, w, h);
-        drawCornerMarkers(graphics, m, w, h);
         renderTopLeft(graphics, sanity, detector, m);
         renderTopRight(graphics, sanity, player, m);
         renderBottomLeft(graphics, energy, m);
@@ -99,37 +96,39 @@ public class SanityMonitorHudOverlay {
         graphics.fill(w - m - borderSize, m, w - m, h - m, color);
     }
 
-    private void drawCornerMarkers(GuiGraphics graphics, int m, int w, int h) {
-        int margin = m + 8;
-        Minecraft mc = Minecraft.getInstance();
-        graphics.drawString(mc.font, "3", margin, margin, FRAME_COLOR);
-        graphics.drawString(mc.font, "0", w - margin - mc.font.width("0"), margin, FRAME_COLOR);
-        graphics.drawString(mc.font, "7", margin, h - margin - mc.font.lineHeight, FRAME_COLOR);
-        graphics.drawString(mc.font, "4", w - margin - mc.font.width("4"), h - margin - mc.font.lineHeight, FRAME_COLOR);
+    // Four solid inward guides, matching the monitor frame in the source footage.
+    private void drawDiagonalLines(GuiGraphics graphics, int m, int w, int h) {
+        int outerX = Math.max(m + 20, Math.round(w * .085f));
+        int innerX = Math.round(w * .362f);
+        int upperOuter = Math.round(h * .245f);
+        int upperInner = Math.round(h * .38f);
+        drawGuide(graphics, outerX, upperOuter, innerX, upperInner);
+        drawGuide(graphics, w - outerX, upperOuter, w - innerX, upperInner);
+        drawGuide(graphics, outerX, h - upperOuter, innerX, h - upperInner);
+        drawGuide(graphics, w - outerX, h - upperOuter, w - innerX, h - upperInner);
     }
 
-    private void drawDiagonalLines(GuiGraphics graphics, int m, int w, int h) {
-        int color = FRAME_COLOR & 0x33FFFFFF;
-        int d = 68;
-        for (int i = 0; i < d; i += 4) {
-            graphics.fill(m + d - i, m + i, m + d - i + 1, m + i + 1, color);
-            graphics.fill(w - m - d + i, m + i, w - m - d + i + 1, m + i + 1, color);
-            graphics.fill(m + d - i, h - m - 1 - i, m + d - i + 1, h - m - i, color);
-            graphics.fill(w - m - d + i, h - m - 1 - i, w - m - d + i + 1, h - m - i, color);
+    private void drawGuide(GuiGraphics graphics, int x0, int y0, int x1, int y1) {
+        int steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+        for (int i = 0; i <= steps; i++) {
+            float t = steps == 0 ? 0 : (float) i / steps;
+            int x = Math.round(x0 + (x1 - x0) * t);
+            int y = Math.round(y0 + (y1 - y0) * t);
+            graphics.fill(x, y, x + 1, y + 2, FRAME_COLOR);
         }
     }
 
     // === Top Left: Pixel Circle Indicator + Title ===
 
     private void renderTopLeft(GuiGraphics graphics, int sanity, ItemStack detector, int m) {
-        int margin = m + 10;
+        int margin = m + 14;
         Minecraft mc = Minecraft.getInstance();
 
         // Draw pixel circle indicator
         int circleColor = NordIndexResolver.getColor(sanity);
 
         int circleX = margin;
-        int circleY = margin + mc.font.lineHeight / 2 - CIRCLE_CANVAS / 2;
+        int circleY = margin;
 
         for (int py = 0; py < CIRCLE_SIZE; py++) {
             for (int px = 0; px < CIRCLE_SIZE; px++) {
@@ -139,7 +138,7 @@ public class SanityMonitorHudOverlay {
                         circleY + py * CIRCLE_PX,
                         circleX + (px + 1) * CIRCLE_PX,
                         circleY + (py + 1) * CIRCLE_PX,
-                        circleColor
+                        (px < 2 || py > 9) ? 0xFF839315 : circleColor
                     );
                 }
             }
@@ -148,7 +147,12 @@ public class SanityMonitorHudOverlay {
         // Draw title with serial
         String serial = getSerial(detector);
         String title = "神经监控-" + serial;
-        graphics.drawString(mc.font, title, circleX + CIRCLE_CANVAS + 8, margin, TEXT_COLOR);
+        graphics.pose().pushPose();
+        graphics.pose().translate(circleX + CIRCLE_CANVAS + 8, margin + 5, 0);
+        float titleScale = Math.min(1.5f, Math.max(.8f, graphics.guiWidth() / 420f));
+        graphics.pose().scale(titleScale, titleScale, 1);
+        graphics.drawString(mc.font, title, 0, 0, TEXT_COLOR, false);
+        graphics.pose().popPose();
     }
 
     // === Top Right: Nord Index + Landa Index ===
@@ -162,8 +166,14 @@ public class SanityMonitorHudOverlay {
 
         String nordLine = "诺德指数: " + nordText;
         int nordWidth = mc.font.width(nordLine);
-        graphics.drawString(mc.font, nordLine, w - margin - nordWidth, margin, TEXT_COLOR);
+        String emotionLine = "塔斯波域: " + net.mcreator.mcanomalyarchives.sanity.MentalRules.EMOTIONS[SanityClientHandler.emotion]
+                + SanityClientHandler.emotionStrength + "%";
+        int columnX = w - margin - Math.max(nordWidth, mc.font.width(emotionLine));
+        graphics.drawString(mc.font, nordLine, columnX, margin, TEXT_COLOR, false);
+        graphics.drawString(mc.font, emotionLine, columnX, margin + mc.font.lineHeight + 4, TEXT_COLOR, false);
 
+        graphics.drawString(mc.font, net.mcreator.mcanomalyarchives.sanity.MentalRules.RECOVERY[SanityClientHandler.recovery],
+                columnX, margin + (mc.font.lineHeight + 4) * 2, 0xFFCBD4C1, false);
         // Landa index (addiction)
         int addictionLevel = 0;
         var effect = player.getEffect(McanomalyarchivesModMobEffects.ADDICTE);
@@ -174,17 +184,17 @@ public class SanityMonitorHudOverlay {
         if (landa > 0) {
             String landaLine = "兰达指数: " + String.format("%.1f", landa);
             int landaWidth = mc.font.width(landaLine);
-            graphics.drawString(mc.font, landaLine, w - margin - landaWidth, margin + mc.font.lineHeight + 3, TEXT_COLOR);
+            graphics.drawString(mc.font, landaLine, w - margin - landaWidth, margin + (mc.font.lineHeight + 4) * 3, TEXT_COLOR);
         }
     }
 
     // === Bottom Left: Battery ===
 
     private void renderBottomLeft(GuiGraphics graphics, int energy, int m) {
-        final int margin = m + 8;
+        final int margin = m + 14;
         final int segments = 4;
         final int segWidth = 14;
-        final int segHeight = 16;
+        final int segHeight = 25;
         final int gap = 3;
         final int h = graphics.guiHeight();
 

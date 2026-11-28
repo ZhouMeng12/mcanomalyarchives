@@ -48,6 +48,10 @@ public final class DialogueManager {
 	/** 只给指定玩家播放对话 */
 	public static void speakTo(ServerPlayer target, Entity speaker, DialogueLine... lines) {
 		if (target == null || speaker == null || lines == null || lines.length == 0) return;
+		if (speaker instanceof net.mcreator.mcanomalyarchives.entity.ControllableMonster actor) {
+			BubbleConversation.say(target, actor, Arrays.asList(lines));
+			return;
+		}
 		if (!(speaker.level() instanceof ServerLevel level)) return;
 		speakInternal(level, speaker, target, Arrays.asList(lines));
 	}

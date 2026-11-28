@@ -67,6 +67,15 @@ public final class DialogueDatabase {
 				DialogueLine.text("别惹我。")
 		));
 
+        // New dialogue is written for the mod, guided by the supplied character notes.
+        GREETINGS.put(key("suoer"),List.of(DialogueLine.text("我是索尔。准备出发了吗？"),
+            DialogueLine.text("先确认补给吧……还有吃的，对吧？"),DialogueLine.text("别走太远，我们一起行动。")));
+        GREETINGS.put(key("jielade"),List.of(DialogueLine.text("杰拉德。有什么新发现？"),
+            DialogueLine.text("别一个人冒险，有事叫上我。"),DialogueLine.text("嘿，别想太多了。先歇一会儿。")));
+        GREETINGS.put(key("weikeduo"),List.of(DialogueLine.text("维克多·奈特。说说你的发现。"),
+            DialogueLine.text("接触未知之前，先确认撤离路线。"),DialogueLine.text("记录带好了吗？我们需要可靠的情报。")));
+        for(String id:List.of("suoer","jielade","weikeduo"))
+            GIFT_LINES.put(key(id),Map.of(net.minecraft.world.item.Items.BREAD,List.of(DialogueLine.text("谢谢。补给收好了。"))));
 		// ==================== 送礼台词 ====================
 
 		Map<Item, List<DialogueLine>> svanGifts = new LinkedHashMap<>();

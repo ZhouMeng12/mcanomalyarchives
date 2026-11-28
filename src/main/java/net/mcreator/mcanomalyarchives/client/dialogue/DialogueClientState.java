@@ -25,7 +25,9 @@ public final class DialogueClientState {
 		public final int color;
 		/** 出生/过期时间戳（毫秒），淡入淡出与 tick 无关，保证平滑 */
 		public final long spawnAtMs;
-		public final long expireAtMs;
+		public long expireAtMs;
+        public boolean revealed;
+        public final net.mcreator.mcanomalyarchives.dialogue.DialogueText typewriter;
 		/** 图片纹理与换行结果只在创建时计算一次，避免每帧重复分配 */
 		@Nullable
 		public final ResourceLocation image;
@@ -38,6 +40,7 @@ public final class DialogueClientState {
 			this.entityId = packet.entityId();
 			this.speakerName = packet.speakerName();
 			this.text = packet.text();
+            this.typewriter = new net.mcreator.mcanomalyarchives.dialogue.DialogueText(this.text);
 			this.color = packet.color();
 			this.spawnAtMs = System.currentTimeMillis();
 			this.expireAtMs = this.spawnAtMs + Math.max(20, packet.durationTicks()) * 50L;
@@ -61,6 +64,11 @@ public final class DialogueClientState {
 		BUBBLES.put(packet.entityId(), new ActiveBubble(packet));
 	}
 
+	public static void reveal(int entityId) {
+        ActiveBubble bubble=BUBBLES.get(entityId);
+        if(bubble!=null){bubble.revealed=true;bubble.expireAtMs=System.currentTimeMillis()+4000;}
+    }
+
 	public static void clearBubble(int entityId) {
 		BUBBLES.remove(entityId);
 	}
@@ -75,7 +83,7 @@ public final class DialogueClientState {
 
 	/** "mcanomalyarchives:item/orange" → ResourceLocation("mcanomalyarchives", "textures/item/orange.png") */
 	@Nullable
-	private static ResourceLocation parseImage(String path) {
+	static ResourceLocation parseImage(String path) {
 		if (path == null || path.isEmpty()) return null;
 		int colon = path.indexOf(':');
 		if (colon <= 0) return null;
@@ -83,6 +91,6 @@ public final class DialogueClientState {
 		String rest = path.substring(colon + 1);
 		if (!rest.startsWith("textures/")) rest = "textures/" + rest;
 		if (!rest.endsWith(".png")) rest = rest + ".png";
-		return ResourceLocation.fromNamespaceAndPath(namespace, rest);
+		return ResourceLocation.tryParse(namespace + ":" + rest);
 	}
 }

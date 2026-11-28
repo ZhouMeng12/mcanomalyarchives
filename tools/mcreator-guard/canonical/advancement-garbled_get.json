@@ -20,5 +20,5 @@
       "trigger": "minecraft:impossible"
     }
   },
-  "parent": "mcanomalyarchives:codex_received"
+  "parent": "mcanomalyarchives:welcome"
 }

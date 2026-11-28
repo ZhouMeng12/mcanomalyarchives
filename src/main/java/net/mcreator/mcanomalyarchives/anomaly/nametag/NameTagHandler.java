@@ -101,6 +101,12 @@ public final class NameTagHandler {
 		Entity target = event.getTarget();
 		ItemStack held = event.getItemStack();
 
+        if (target.getPersistentData().contains(net.mcreator.mcanomalyarchives.anomaly.world.WorldService.ANCHOR)
+                && (isOurTag(held) || held.is(Items.NAME_TAG))) {
+            denyQuietly(event, player);
+            return;
+        }
+
 		if (target instanceof LivingEntity living && NamedState.isNamed(living)) {
 			// 不可逆：普通命名牌换不回名字
 			if (held.is(Items.NAME_TAG)) {
@@ -187,6 +193,9 @@ public final class NameTagHandler {
 				EntityNaming.erase(level, living);
 				consume(player, held);
 			}
+            case WORLD -> {
+                if (net.mcreator.mcanomalyarchives.anomaly.world.WorldService.start(player, living)) consume(player, held);
+            }
 			case EARTH -> {
 				if (net.mcreator.mcanomalyarchives.anomaly.earth.EarthService.start(player, living, raw)) consume(player, held);
 			}
@@ -312,7 +321,7 @@ public final class NameTagHandler {
 		ItemStack output;
 		boolean keepAnomalyDisplayName = false;
 		switch (NameRules.special(raw)) {
-			case ERASE, EARTH -> {
+			case ERASE, EARTH, WORLD -> {
 				// 这两类没有安全的物品侧转化结果；「地球」的世界级结算另待规则设计。
 				event.setCanceled(true);
 				return;

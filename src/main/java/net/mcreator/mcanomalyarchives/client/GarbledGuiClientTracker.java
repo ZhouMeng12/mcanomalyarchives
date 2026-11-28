@@ -29,6 +29,8 @@ public final class GarbledGuiClientTracker {
 		}
 
 		boolean open = minecraft.screen instanceof AbstractContainerScreen<?>;
+        if(minecraft.screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen creative)
+            open=creative.isInventoryOpen();
 		if (open != lastOpen) {
 			lastOpen = open;
 			refreshTicks = 0;

@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "half=lower,facing=north,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_lower",
+      "y": 0
+    },
+    "half=lower,facing=north,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_lower_dormant",
+      "y": 0
+    },
+    "half=lower,facing=east,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_lower",
+      "y": 90
+    },
+    "half=lower,facing=east,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_lower_dormant",
+      "y": 90
+    },
+    "half=lower,facing=south,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_lower",
+      "y": 180
+    },
+    "half=lower,facing=south,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_lower_dormant",
+      "y": 180
+    },
+    "half=lower,facing=west,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_lower",
+      "y": 270
+    },
+    "half=lower,facing=west,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_lower_dormant",
+      "y": 270
+    },
+    "half=upper,facing=north,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_upper",
+      "y": 270
+    },
+    "half=upper,facing=north,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_upper_dormant",
+      "y": 270
+    },
+    "half=upper,facing=east,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_upper",
+      "y": 0
+    },
+    "half=upper,facing=east,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_upper_dormant",
+      "y": 0
+    },
+    "half=upper,facing=south,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_upper",
+      "y": 90
+    },
+    "half=upper,facing=south,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_upper_dormant",
+      "y": 90
+    },
+    "half=upper,facing=west,dormant=false": {
+      "model": "mcanomalyarchives:block/sunshy_upper",
+      "y": 180
+    },
+    "half=upper,facing=west,dormant=true": {
+      "model": "mcanomalyarchives:block/sunshy_upper_dormant",
+      "y": 180
+    }
+  }
+}

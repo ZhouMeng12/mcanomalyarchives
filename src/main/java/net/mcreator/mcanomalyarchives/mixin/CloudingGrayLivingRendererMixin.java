@@ -25,6 +25,7 @@ public abstract class CloudingGrayLivingRendererMixin {
 			at = @At(value = "INVOKE",
 					target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getTextureLocation(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/resources/ResourceLocation;"))
 	private ResourceLocation mcanomalyarchives$grayOnClouding(ResourceLocation original, LivingEntity entity, boolean bodyVisible, boolean translucent, boolean glowing) {
+		if(entity.hasEffect(net.mcreator.mcanomalyarchives.init.FieldAnomalies.INFECTION))return net.mcreator.mcanomalyarchives.client.SunshyTextures.forEntity(original,entity);
 		return (CloudingVisualState.isGray(entity) || CloudingGrayTextures.shouldGray(entity))
 				? CloudingGrayTextures.gray(original) : original;
 	}

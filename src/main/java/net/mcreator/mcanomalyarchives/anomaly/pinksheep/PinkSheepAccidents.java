@@ -39,13 +39,15 @@ public final class PinkSheepAccidents {
 		final ServerPlayer owner;
 		final ServerLevel level;
 		final Site site;
+        final int severity;
 		final Vec3 aim;
 		final PinkSheepAccidentSequence sequence;
 		final List<Entity> actors = new ArrayList<>();
 		Arrow arrow;
 		PrimedTnt charge;
 		boolean created, failed, arrived;
-		Incident(ServerPlayer owner, Site site) {
+		Incident(ServerPlayer owner, Site site, int severity) {
+            this.severity=severity;
 			this.owner = owner; this.level = owner.serverLevel(); this.site = site;
 			this.aim = owner.position().add(0, 1, 0);
 			this.sequence = new PinkSheepAccidentSequence(level.getGameTime());
@@ -106,7 +108,7 @@ public final class PinkSheepAccidents {
 		List<Site> choice = severity >= 3 ? sites.stream().filter(s -> s.kind == Kind.ARROW).toList() : List.of();
 		if (choice.isEmpty()) choice = sites;
 		Site chosen = choice.get(player.getRandom().nextInt(choice.size()));
-		Incident incident = new Incident(player, chosen);
+		Incident incident = new Incident(player, chosen, severity);
 		PENDING.add(incident);
 		cue(incident);
 		return true;
@@ -126,7 +128,7 @@ public final class PinkSheepAccidents {
 			switch (incident.sequence.tick(incident.level.getGameTime(), eligible, sourceAlive, ready)) {
 				case CREATE_SOURCE -> { createSource(incident); incident.created = true; }
 				case RELEASE -> { release(incident); PENDING.remove(incident); }
-				case CANCEL -> { cleanup(incident); PENDING.remove(incident); }
+				case CANCEL -> { cleanup(incident); PENDING.remove(incident); net.mcreator.mcanomalyarchives.events.PinkSheepCalamityHandler.retryCancelled(incident.owner,incident.severity); }
 				case NONE -> { }
 			}
 		}
@@ -205,6 +207,8 @@ public final class PinkSheepAccidents {
 		i.actors.add(entity); return true;
 	}
 	private static void release(Incident i) {
+        net.mcreator.mcanomalyarchives.codex.CodexObservations.record(i.owner,"sheep_calamity");
+        if(i.severity==3) PinkSheepAdvancements.grantCalamity(i.owner);
 		if (i.site.kind == Kind.ROCK) {
 			FallingBlockEntity rock = FallingBlockEntity.fall(i.level, i.site.source, i.site.original);
 			rock.setHurtsEntities(4, 40);

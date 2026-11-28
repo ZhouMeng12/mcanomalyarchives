@@ -60,7 +60,7 @@ public final class NegativeDiamondPickaxeHandler {
 			if (replacement.is(current.getBlock())) continue;
 			BlockPos changedPos = candidate.immutable();
 			if (!level.setBlock(changedPos, replacement, Block.UPDATE_ALL)) continue;
-			// The displaced natural stone returns later in nearby cave air; no bonus drops are created.
+            // The displaced natural stone returns later in nearby cave air; no bonus drops are created.
 			ServerTasks.schedule(600, () -> {
 				if (!level.hasChunkAt(changedPos)) return;
 				BlockPos returnPos = findCaveAir(level, changedPos);

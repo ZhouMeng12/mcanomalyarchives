@@ -16,6 +16,8 @@ public class PlayerSanity {
     );
 
     private int sanity;
+    private long lossRevision;
+    public long lossRevision() { return lossRevision; }
 
     public PlayerSanity() {
         this.sanity = MAX_SANITY;
@@ -36,11 +38,11 @@ public class PlayerSanity {
     }
 
     public void reduceSanity(int amount) {
-        setSanity(this.sanity - amount);
+        if (amount > 0) { lossRevision++; setSanity(this.sanity - amount); }
     }
 
     public void increaseSanity(int amount) {
-        setSanity(this.sanity + amount);
+        if (amount > 0) setSanity(this.sanity + amount);
     }
 
     public void resetToMax() {

@@ -62,10 +62,12 @@ public class SanityEventHandler {
     @SubscribeEvent
     public void onMobEffectAdded(MobEffectEvent.Added event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (!event.getEffectInstance().getEffect().equals(McanomalyarchivesModMobEffects.SAD.get())) return;
+        if (!event.getEffectInstance().getEffect().equals(McanomalyarchivesModMobEffects.SAD)) return;
 
+        if(player.isCreative()||player.isSpectator()||event.getOldEffectInstance()!=null)return;
+        if(!net.mcreator.mcanomalyarchives.sanity.MentalState.cooldown(player,"sadEntryCooldown",600))return;
         int level = event.getEffectInstance().getAmplifier() + 1;
-        int loss = 8 * level;
+        int loss = Math.min(8, 2 * level);
 
         PlayerSanity sanity = player.getData(McanomalyarchivesModAttachments.PLAYER_SANITY);
         sanity.reduceSanity(loss);
@@ -85,13 +87,16 @@ public class SanityEventHandler {
 
         boolean isBrainDamage = event.getSource().is(BRAIN_DAMAGE_KEY);
         float damage = event.getNewDamage();
+        if(damage<=0||player.isCreative()||player.isSpectator())return;
+        net.mcreator.mcanomalyarchives.sanity.MentalState.pressure(player,4,65,100);
+        if(!net.mcreator.mcanomalyarchives.sanity.MentalState.cooldown(player,"damageSanityCooldown",40))return;
 
         PlayerSanity sanity = player.getData(McanomalyarchivesModAttachments.PLAYER_SANITY);
 
         if (isBrainDamage) {
             sanity.reduceSanity(8);
         } else {
-            int loss = Math.max(1, (int) Math.floor(damage / 2.0));
+            int loss = Math.min(6, Math.max(1, (int) Math.floor(damage / 2.0)));
             sanity.reduceSanity(loss);
         }
         PlayerSanity.syncToClient(player);
@@ -99,6 +104,8 @@ public class SanityEventHandler {
 
     // === SadPoppy proximity (called from CornPoppyAngryListener) ===
     public static void onSadPoppyProximity(ServerPlayer player) {
+        if(player.isCreative()||player.isSpectator())return;
+        net.mcreator.mcanomalyarchives.sanity.MentalState.pressure(player,2,85,40);
         UUID id = player.getUUID();
         long now = System.currentTimeMillis();
         Long last = sadPoppyCooldowns.get(id);

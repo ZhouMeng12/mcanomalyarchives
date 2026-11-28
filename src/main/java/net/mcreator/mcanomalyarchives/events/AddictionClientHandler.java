@@ -28,6 +28,7 @@ public final class AddictionClientHandler {
     private static float intensity, previousIntensity, fade;
     private static long cameraTime;
     private static boolean scareSoundPlayed, warningSoundPlayed;
+    private static net.minecraft.client.resources.sounds.SoundInstance scream;
     public static void init() { NeoForge.EVENT_BUS.register(new AddictionClientHandler()); }
     public static void accept(PoppyAddictionPacket packet) {
         Minecraft mc = Minecraft.getInstance();
@@ -41,6 +42,8 @@ public final class AddictionClientHandler {
         world = mc.level; owner = mc.player; state = packet; age = 0;
     }
     public static void clear() {
+        if (scream != null) Minecraft.getInstance().getSoundManager().stop(scream);
+        scream = null;
         state = null; world = null; owner = null; age = 0; intensity = previousIntensity = fade = 0; cameraTime = 0;
         scareSoundPlayed = warningSoundPlayed = false;
         PoppyPostEffect.clear();
@@ -90,11 +93,12 @@ public final class AddictionClientHandler {
         if(!active)scareSoundPlayed=warningSoundPlayed=false;
         if (scare() > 0 && !scareSoundPlayed) {
             scareSoundPlayed = true;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WARDEN_ROAR, .68f, .8f));
+            if (scream != null) mc.getSoundManager().stop(scream);
+            scream = SimpleSoundInstance.forUI(net.mcreator.mcanomalyarchives.audio.AnomalyAudio.event("poppy_scream"), 1f, .75f);
+            mc.getSoundManager().play(scream);
         }
         if (PoppyScareSequence.stage(scare()) == PoppyScareSequence.Stage.WARNINGS && !warningSoundPlayed) {
             warningSoundPlayed = true;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ELDER_GUARDIAN_CURSE, .8f, .65f));
         }
         if (active && mc.player.tickCount % Math.max(35, 110 - level() * 6) == 0) {
             Vec3 p = base();

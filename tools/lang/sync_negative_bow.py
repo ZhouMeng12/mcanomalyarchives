@@ -24,7 +24,7 @@ KEYS = {
 
 KEYS["zh_cn"].update({
     "item.mcanomalyarchives.negative_music_disc": "负值唱片",
-    "jukebox_song.mcanomalyarchives.negative_cat": "C418 — cat（倒流）",
+    "jukebox_song.mcanomalyarchives.negative_cat": "tac-814C",
     "codex.mcanomalyarchives.note.negative_disc_sound": "唱片响起时，周围的声音被压低，颜色翻转，波纹穿过静止的空间。",
     "codex.mcanomalyarchives.note.negative_disc_rewind": "波纹收回后，周围约五十格内的方块、生物与物品回到了过去，最远约十秒前。我的见闻仍然保留。",
     "codex.mcanomalyarchives.note.negative_disc_wear": "回溯无法修复唱片自身的损耗。每次成功倒流消耗一次，十次后消失。",
@@ -38,7 +38,7 @@ KEYS["zh_cn"].update({
 })
 KEYS["en_us"].update({
     "item.mcanomalyarchives.negative_music_disc": "Negative Music Disc",
-    "jukebox_song.mcanomalyarchives.negative_cat": "C418 — cat (Reversed)",
+    "jukebox_song.mcanomalyarchives.negative_cat": "tac-814C",
     "codex.mcanomalyarchives.note.negative_disc_sound": "The disc muffled the surrounding sounds. Colours inverted and a ripple crossed the frozen space.",
     "codex.mcanomalyarchives.note.negative_disc_rewind": "Blocks, creatures and items within roughly fifty blocks returned to the recorded past, up to ten seconds ago. My discoveries remained.",
     "codex.mcanomalyarchives.note.negative_disc_wear": "Rewinding cannot repair the disc itself. Each successful rewind uses one charge; it vanishes after ten uses.",

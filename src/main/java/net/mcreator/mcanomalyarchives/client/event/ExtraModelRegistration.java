@@ -49,7 +49,10 @@ public class ExtraModelRegistration {
 			(stack, tintIndex) -> -1,
 			McanomalyarchivesModItems.ANBULA_SPAWN_EGG.get(),
 			McanomalyarchivesModItems.SVAN_SPAWN_EGG.get(),
-			McanomalyarchivesModItems.PURPLE_MONSTER_SPAWN_EGG.get()
+			McanomalyarchivesModItems.PURPLE_MONSTER_SPAWN_EGG.get(),
+            net.mcreator.mcanomalyarchives.init.ArchiveCrew.SUOER_EGG.get(),
+            net.mcreator.mcanomalyarchives.init.ArchiveCrew.JIELADE_EGG.get(),
+            net.mcreator.mcanomalyarchives.init.ArchiveCrew.WEIKEDUO_EGG.get()
 		);
 	}
 }

@@ -2598,7 +2598,7 @@
         "\"translate\": \"advancements.gettogarden.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -2640,7 +2640,7 @@
         "\"translate\": \"advancements.pink_sheep_sighting.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -2696,7 +2696,7 @@
         "\"translate\": \"advancements.shangyu.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -2724,7 +2724,7 @@
         "\"translate\": \"advancements.strange_stone.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -2864,7 +2864,7 @@
         "\"translate\": \"advancements.garbled_get.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -2920,7 +2920,7 @@
         "\"translate\": \"advancements.purple_arrival.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -2962,7 +2962,7 @@
         "\"translate\": \"advancements.tree_chase.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -3032,7 +3032,7 @@
         "\"translate\": \"advancements.negative_get.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -3144,7 +3144,7 @@
         "\"translate\": \"advancements.name_first.descr\"",
         "\"frame\": \"task\",",
         "\"hidden\": false",
-        "\"parent\": \"mcanomalyarchives:codex_received\""
+        "\"parent\": \"mcanomalyarchives:welcome\""
       ]
     },
     {
@@ -3320,7 +3320,7 @@
       "mustContain": [
         "EarthCheckpoint.capture(level, anchor.blockPosition())",
         "hideForRecall",
-        "地球 v12"
+        "地球 v13"
       ]
     },
     {
@@ -3358,6 +3358,916 @@
         "previousCapture",
         "actual.isAir() && state.isAir()"
       ]
-    }
-  ]
+    },
+    {
+      "id": "strange-hook-cast-ownership",
+      "kind": "contains",
+      "why": "保护异常钓竿的鱼钩归属、持握材质与随机乱码钓获",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/fishing/StrangeRodCasting.java",
+      "fixHint": "保留当前异常钓竿的会话判定",
+      "mustContain": [
+        "putBoolean(CAST_MARKER, true)",
+        "boolean isStrangeHook"
+      ]
+    },
+    {
+      "id": "strange-hook-loot-ownership",
+      "kind": "contains",
+      "why": "保护异常钓竿的鱼钩归属、持握材质与随机乱码钓获",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/events/StrangeFishingRodLootHandler.java",
+      "fixHint": "保留当前异常钓竿的会话判定",
+      "mustContain": [
+        "StrangeRodCasting.isStrangeHook(hook)",
+        "McanomalyarchivesModItems.UO002_GARBLED, 0.70, 1.0",
+        "UO002GarbledItem.createRandomStack(1)"
+      ]
+    },
+    {
+      "id": "strange-rod-held-model",
+      "kind": "contains",
+      "why": "保护异常钓竿的鱼钩归属、持握材质与随机乱码钓获",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/StrangeFishingRodModelProperty.java",
+      "fixHint": "保留当前异常钓竿的会话判定",
+      "mustContain": [
+        "player.getMainHandItem() == stack",
+        "player.getOffhandItem() == stack",
+        "off = false"
+      ]
+    },
+    {
+      "id": "negative-arrow-model-reference",
+      "kind": "full",
+      "why": "防止生成后丢失已经验证的模型和声音资源",
+      "path": "src/main/resources/assets/mcanomalyarchives/models/item/negative_arrow.json",
+      "canonical": "negative-arrow-model.json"
+    },
+    {
+      "id": "purplehand-sound-definition",
+      "kind": "full",
+      "why": "防止生成后丢失已经验证的模型和声音资源",
+      "path": "src/main/resources/assets/mcanomalyarchives/sounds.json",
+      "canonical": "anomaly-sounds.json"
+    },
+    {
+      "id": "negative-disc-reversed-announcement",
+      "kind": "contains",
+      "why": "负唱片需要倒序整句播放提示",
+      "path": "src/main/resources/mcanomalyarchives.mixins.json",
+      "mustContain": [
+        "\"NegativeDiscNowPlayingMixin\""
+      ]
+    },
+    {
+      "id": "anomaly-audio-original-assets",
+      "kind": "exists",
+      "why": "异常声音使用独立资源命名空间，避免 MCreator 覆盖",
+      "exists": [
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds/poppy_scream.ogg",
+        "src/main/java/net/mcreator/mcanomalyarchives/audio/AnomalyAudio.java",
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds.json",
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds/earth_blast.ogg",
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds/earth_charge.ogg",
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds/infection.ogg",
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds/purple_strike.ogg",
+        "src/main/resources/assets/mcanomalyarchives_audio/sounds/tree_shift.ogg"
+      ]
+    },
+    {
+      "id": "conversation-presentation-system",
+      "kind": "exists",
+      "why": "独立的剧情框、气泡、交谈锁和带会话身份的协议",
+      "fixHint": "从 git 恢复对话演出相关手写类",
+      "exists": [
+        "src/main/java/net/mcreator/mcanomalyarchives/client/dialogue/ConversationScreen.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/client/dialogue/ConversationSettings.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/dialogue/DialogueActors.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/dialogue/DialogueText.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/dialogue/DialogueTurn.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/dialogue/BubbleConversation.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/dialogue/ConversationNetworking.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/network/DialogueFramePacket.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/network/DialogueInputPacket.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/mixin/DialoguePoseMixin.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/dialogue/DialogueMotion.java",
+        "src/test/java/net/mcreator/mcanomalyarchives/dialogue/DialogueMotionTest.java"
+      ]
+    },
+    {
+      "id": "conversation-pose-registration",
+      "kind": "contains",
+      "why": "真实 NPC 点头与手势的客户端演出",
+      "path": "src/main/resources/mcanomalyarchives.mixins.json",
+      "fixHint": "在 client 数组恢复 DialoguePoseMixin",
+      "mustContain": [
+        "\"DialoguePoseMixin\""
+      ]
+    },
+    {
+      "id": "conversation-npc-hooks",
+      "kind": "contains",
+      "why": "普通招呼气泡与可恢复的交谈 AI",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ControllableMonster.java",
+      "fixHint": "恢复交谈 goal、气泡交互及同步动作字段",
+      "mustContain": [
+        "DialogueActors.goal(this)",
+        "BubbleConversation.greet(sp,this,greetings)",
+        "TALK_POSE",
+        "TALK_START"
+      ]
+    },
+    {
+      "id": "archive-crew-files",
+      "kind": "exists",
+      "why": "索尔、杰拉德、维克多的独立角色注册及皮肤",
+      "fixHint": "从 git 恢复角色模块和随附皮肤",
+      "exists": [
+        "src/main/java/net/mcreator/mcanomalyarchives/entity/ArchiveCrewEntity.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/init/ArchiveCrew.java",
+        "src/main/java/net/mcreator/mcanomalyarchives/client/renderer/ArchiveCrewRenderer.java",
+        "src/main/resources/assets/mcanomalyarchives/textures/entities/suoer.png",
+        "src/main/resources/assets/mcanomalyarchives/textures/entities/jielade.png",
+        "src/main/resources/assets/mcanomalyarchives/textures/entities/weikeduo.png"
+      ]
+    },
+    {
+      "id": "archive-crew-registration",
+      "kind": "contains",
+      "why": "独立角色注册必须接入模组入口",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/McanomalyarchivesMod.java",
+      "fixHint": "在 mod init 用户代码区恢复 ArchiveCrew 注册",
+      "mustContain": [
+        "ArchiveCrew.ENTITIES.register(modEventBus)",
+        "ArchiveCrew.ITEMS.register(modEventBus)"
+      ]
+    },
+    {
+      "id": "svan-player-skin-layers",
+      "kind": "contains",
+      "why": "新斯万皮肤需要完整玩家衣服层",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/renderer/SvanRenderer.java",
+      "fixHint": "恢复 PlayerModel 薄臂模型",
+      "mustContain": [
+        "PlayerModel<SvanEntity>"
+      ]
+    },
+    {
+      "id": "earth-instant-crater",
+      "kind": "contains",
+      "why": "引爆当次完成大坑，不能退回每 tick 挖少量方块",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/earth/EarthService.java",
+      "fixHint": "恢复 EarthCrater 一次性挖坑入口",
+      "mustContain": [
+        "EarthCrater.excavate",
+        "column=BLAST_COLUMNS.size()"
+      ]
+    },
+    {
+      "id": "garbled-creative-catalog-guard",
+      "kind": "contains",
+      "why": "创造目录不是实际物品栏，不能开启感染",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/GarbledGuiClientTracker.java",
+      "fixHint": "恢复创造目录与实际背包区分",
+      "mustContain": [
+        "creative.isInventoryOpen()"
+      ]
+    },
+    {
+      "id": "garbled-block-scheduled-spread",
+      "kind": "contains",
+      "why": "乱码方块应缓慢传播且兼容旧随机刻放置",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/block/Uo002MisplacedBlock.java",
+      "fixHint": "恢复 scheduled tick 传播",
+      "mustContain": [
+        "hasScheduledTick(pos,this)",
+        "level.scheduleTick(pos,this,200+",
+        "neighbor.hasBlockEntity()"
+      ]
+    },
+    {
+      "id": "anbula-combat-state",
+      "kind": "contains",
+      "why": "Preserve Anbula combat and TACZ integration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/AnbulaEntity.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "isCombatActive()",
+        "DATA_ACTION_TIME",
+        "canStandUp()",
+        "AnbulaLastStandRules.recoveryHealth"
+      ]
+    },
+    {
+      "id": "anbula-continuous-animation",
+      "kind": "contains",
+      "why": "Preserve Anbula combat and TACZ integration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/renderer/AnbulaRenderer.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "AnbulaMotion.sample",
+        "PlayerModel<AnbulaEntity>"
+      ]
+    },
+    {
+      "id": "anbula-tacz-real-reload",
+      "kind": "contains",
+      "why": "Preserve Anbula combat and TACZ integration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ai/AnbulaTaczGoal.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "TaczCompat.tryReload(anbula)",
+        "TaczCompat.bolt(anbula)",
+        "clearShot(target)"
+      ]
+    },
+    {
+      "id": "anbula-pelvis-rig",
+      "kind": "contains",
+      "why": "Protect combat feedback fixes",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/renderer/AnbulaRenderer.java",
+      "fixHint": "Restore reviewed Anbula combat implementation",
+      "mustContain": [
+        "AnbulaPoseRig.aroundHip",
+        "AnbulaGunPose.apply",
+        "e.getMainArm()"
+      ]
+    },
+    {
+      "id": "anbula-independent-gun-movement",
+      "kind": "contains",
+      "why": "Protect combat feedback fixes",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ai/AnbulaTaczGoal.java",
+      "fixHint": "Restore reviewed Anbula combat implementation",
+      "mustContain": [
+        "AnbulaGunTactics.retreat",
+        "getMoveControl().strafe",
+        "gunTimeTicks"
+      ]
+    },
+    {
+      "id": "anbula-fast-melee",
+      "kind": "contains",
+      "why": "Preserve faster combat and requested starting equipment",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ai/AnbulaMeleeGoal.java",
+      "fixHint": "Restore reviewed Anbula combat implementation",
+      "mustContain": [
+        "AnbulaMeleeTiming.impact",
+        "AnbulaMeleeTiming.interruptible",
+        "reposition(t,false)"
+      ]
+    },
+    {
+      "id": "anbula-default-axe-shield",
+      "kind": "contains",
+      "why": "Preserve faster combat and requested starting equipment",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/AnbulaEntity.java",
+      "fixHint": "Restore reviewed Anbula combat implementation",
+      "mustContain": [
+        "new ItemStack(Items.DIAMOND_AXE)",
+        "new ItemStack(Items.SHIELD)",
+        "public boolean hasGun()"
+      ]
+    },
+    {
+      "id": "anbula-shield-storage-grounded-faint",
+      "kind": "contains",
+      "why": "Preserve gun recovery, shield storage and faint grounding fixes",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/AnbulaEntity.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "StoredShield",
+        "AnbulaEquipmentRules.preserveFeet",
+        "public boolean isControlledByLocalInstance()"
+      ]
+    },
+    {
+      "id": "anbula-gun-progress-recovery",
+      "kind": "contains",
+      "why": "Preserve gun recovery, shield storage and faint grounding fixes",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ai/AnbulaTaczGoal.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "\"NO_AMMO\".equals(result)",
+        "AnbulaGunProgress",
+        "recoverGun(\"frozen reload\")"
+      ]
+    },
+    {
+      "id": "anbula-once-only-last-stand",
+      "kind": "contains",
+      "why": "Preserve one-use last stand and pickup dry-run validation",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/AnbulaEntity.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "AnbulaLastStandUsed",
+        "public float protectLastStand",
+        "public void completeLastStandHealth()",
+        "if(!level().isClientSide() && !lastStandUsed)"
+      ]
+    },
+    {
+      "id": "anbula-pickup-eligibility",
+      "kind": "contains",
+      "why": "Preserve one-use last stand and pickup dry-run validation",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ai/PickupWeaponGoal.java",
+      "fixHint": "Restore reviewed Anbula implementation",
+      "mustContain": [
+        "!eligible(targetWeapon)",
+        "this::eligible",
+        "WeaponPickupRules.upgradeSlot",
+        "path.canReach()"
+      ]
+    },
+    {
+      "id": "archive-suoer-face-egg",
+      "kind": "contains",
+      "why": "Keep the character face spawn egg instead of vanilla egg",
+      "path": "src/main/resources/assets/mcanomalyarchives/models/item/suoer_spawn_egg.json",
+      "mustContain": [
+        "mcanomalyarchives:item/suoerhead",
+        "item/generated"
+      ],
+      "fixHint": "Restore standalone cropped face texture model"
+    },
+    {
+      "id": "archive-weikeduo-face-egg",
+      "kind": "contains",
+      "why": "Keep the character face spawn egg instead of vanilla egg",
+      "path": "src/main/resources/assets/mcanomalyarchives/models/item/weikeduo_spawn_egg.json",
+      "mustContain": [
+        "mcanomalyarchives:item/weikeduohead",
+        "item/generated"
+      ],
+      "fixHint": "Restore standalone cropped face texture model"
+    },
+    {
+      "id": "archive-jielade-face-egg",
+      "kind": "contains",
+      "why": "Preserve reviewed texture and NPC protection fixes",
+      "path": "src/main/resources/assets/mcanomalyarchives/models/item/jielade_spawn_egg.json",
+      "mustContain": [
+        "item/generated",
+        "mcanomalyarchives:item/jieladehead"
+      ],
+      "fixHint": "Restore reviewed implementation"
+    },
+    {
+      "id": "strange-rod-consistent-cast-texture",
+      "kind": "contains",
+      "why": "Preserve reviewed texture and NPC protection fixes",
+      "path": "src/main/resources/assets/mcanomalyarchives/models/item/strange_fishing_rod_thrown.json",
+      "mustContain": [
+        "mcanomalyarchives:item/strangefishingrod",
+        "\"elements\""
+      ],
+      "fixHint": "Restore reviewed implementation"
+    },
+    {
+      "id": "anbula-poppy-immunity",
+      "kind": "contains",
+      "why": "Preserve reviewed texture and NPC protection fixes",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/AnbulaEntity.java",
+      "mustContain": [
+        "public boolean canBeAffected",
+        "McanomalyarchivesModMobEffects.ADDICTE"
+      ],
+      "fixHint": "Restore reviewed implementation"
+    },
+    {
+      "id": "npc-proactive-poppy-avoidance",
+      "kind": "contains",
+      "why": "Low addiction resistance with slow retreat and gradual gaze release",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/entity/ai/AvoidPoppyGoal.java",
+      "mustContain": [
+        "Flag.LOOK",
+        "candidate.canReach()",
+        "cloud.isRed()",
+        "effect.getAmplifier() < 3",
+        "moveTo(escape, .45)"
+      ],
+      "fixHint": "Restore reviewed implementation"
+    },
+    {
+      "id": "anbula-ten-second-cloud-purification",
+      "kind": "contains",
+      "why": "Preserve revised NPC poppy behaviour",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/events/PlayerLookAtCornPoppyListener.java",
+      "mustContain": [
+        "handleAnbulaGaze",
+        "cloud.setRed(false)",
+        "state.lookingTime < ADDICTION_TRIGGER_TIME",
+        "state.cloudTarget"
+      ],
+      "fixHint": "Restore reviewed NPC behaviour"
+    },
+    {
+      "id": "archive-crew-poppy-tracking",
+      "kind": "contains",
+      "why": "Preserve revised NPC poppy behaviour",
+      "path": "src/main/resources/data/mcanomalyarchives/tags/entity_type/npc.json",
+      "mustContain": [
+        "mcanomalyarchives:suoer",
+        "mcanomalyarchives:jielade",
+        "mcanomalyarchives:weikeduo"
+      ],
+      "fixHint": "Restore reviewed NPC behaviour"
+    },
+    {
+      "id": "named-world-registration",
+      "kind": "contains",
+      "why": "Preserve named world creation and independent portal lifecycle",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/McanomalyarchivesMod.java",
+      "mustContain": [
+        "WorldRegistry.ENTITIES.register(modEventBus)"
+      ],
+      "fixHint": "Restore reviewed named world implementation"
+    },
+    {
+      "id": "named-world-name-route",
+      "kind": "contains",
+      "why": "Preserve named world creation and independent portal lifecycle",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/nametag/NameTagHandler.java",
+      "mustContain": [
+        "case WORLD ->",
+        "WorldService.start(player, living)",
+        "case ERASE, EARTH, WORLD ->"
+      ],
+      "fixHint": "Restore reviewed named world implementation"
+    },
+    {
+      "id": "named-world-commit",
+      "kind": "contains",
+      "why": "Preserve named world creation and independent portal lifecycle",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldGateEntity.java",
+      "mustContain": [
+        "WorldIsland.finish(pocket,slot)",
+        "WorldRooms.get(level.getServer()).complete(slot)",
+        "terrain.commit()",
+        "entities.swallow(radius)"
+      ],
+      "fixHint": "Restore reviewed named world implementation"
+    },
+    {
+      "id": "named-world-return",
+      "kind": "contains",
+      "why": "Preserve named world creation and independent portal lifecycle",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldService.java",
+      "mustContain": [
+        "WorldRooms.get(p.server).contains",
+        "safeNear",
+        "recoverOrphan"
+      ],
+      "fixHint": "Restore reviewed named world implementation"
+    },
+    {
+      "id": "named-world-dimension",
+      "kind": "full",
+      "why": "Preserve the private finite-world dimension",
+      "path": "src/main/resources/data/mcanomalyarchives/dimension/named_world.json",
+      "canonical": "named-world-dimension.json"
+    },
+    {
+      "id": "named-world-dimension_type",
+      "kind": "full",
+      "why": "Preserve the private finite-world dimension",
+      "path": "src/main/resources/data/mcanomalyarchives/dimension_type/named_world.json",
+      "canonical": "named-world-dimension_type.json"
+    },
+    {
+      "id": "named-world-black-hole",
+      "kind": "contains",
+      "why": "Preserve reviewed black-hole event behaviour",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/renderer/WorldGateRenderer.java",
+      "mustContain": [
+        "sphere(v,pose.last().pose(),radius)",
+        "WorldRules.radius(age)",
+        "RenderType.DEBUG_QUADS"
+      ],
+      "fixHint": "Restore reviewed black-hole implementation"
+    },
+    {
+      "id": "named-world-migration",
+      "kind": "contains",
+      "why": "Preserve reviewed black-hole event behaviour",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldTransfer.java",
+      "mustContain": [
+        "WorldMoveTransaction.apply",
+        "BlockEntity.loadStatic",
+        "ATOMIC_MOVE",
+        "target.save(null,true,false)"
+      ],
+      "fixHint": "Restore reviewed black-hole implementation"
+    },
+    {
+      "id": "named-world-entity-state",
+      "kind": "contains",
+      "why": "Preserve reviewed black-hole event behaviour",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldEntityTransfer.java",
+      "mustContain": [
+        "root.save(snapshot)",
+        "entity.changeDimension",
+        "target.tryAddFreshEntityWithPassengers",
+        "WorldTransfer.write"
+      ],
+      "fixHint": "Restore reviewed black-hole implementation"
+    },
+    {
+      "id": "archive-eggs-custom-tab",
+      "kind": "contains",
+      "why": "Preserve reviewed black-hole event behaviour",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/init/ArchiveEggTabs.java",
+      "mustContain": [
+        "EventPriority.LOWEST",
+        "CreativeModeTabs.SPAWN_EGGS",
+        "event.remove"
+      ],
+      "fixHint": "Restore reviewed black-hole implementation"
+    },
+    {
+      "id": "named-world-vanilla-sky",
+      "kind": "contains",
+      "why": "Preserve reviewed black-hole event behaviour",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/world/WorldVista.java",
+      "mustContain": [
+        "final class WorldVista"
+      ],
+      "fixHint": "Restore reviewed black-hole implementation"
+    },
+    {
+      "id": "named-world-single-primary",
+      "kind": "contains",
+      "why": "Preserve per-dimension world merger and reversible transfers",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldRooms.java",
+      "mustContain": [
+        "primary(int slot)",
+        "routeDestination",
+        "originalPosition",
+        "finishRecall"
+      ],
+      "fixHint": "Restore reviewed named world merger implementation"
+    },
+    {
+      "id": "named-world-flight",
+      "kind": "contains",
+      "why": "Preserve per-dimension world merger and reversible transfers",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldFlight.java",
+      "mustContain": [
+        "WorldCells.apply",
+        "WorldEntityTransfer",
+        "flight-committed.nbt",
+        "new WorldCollision"
+      ],
+      "fixHint": "Restore reviewed named world merger implementation"
+    },
+    {
+      "id": "named-world-recall",
+      "kind": "contains",
+      "why": "Preserve per-dimension world merger and reversible transfers",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldRecall.java",
+      "mustContain": [
+        "WorldCells.apply(pocket,source",
+        "consumeOnce",
+        "rooms.finishRecall",
+        "returnOwned",
+        "collisionUndo.advance()"
+      ],
+      "fixHint": "Restore reviewed named world merger implementation"
+    },
+    {
+      "id": "named-world-disc-hook",
+      "kind": "contains",
+      "why": "Preserve per-dimension world merger and reversible transfers",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/rewind/RewindService.java",
+      "mustContain": [
+        "WorldRecall.activate(level,jukebox)",
+        "WorldRecall.tick(level)"
+      ],
+      "fixHint": "Restore reviewed named world merger implementation"
+    },
+    {
+      "id": "named-world-terrain-collision",
+      "kind": "contains",
+      "why": "Preserve reversible real terrain collisions and bounded visual effects",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldCollision.java",
+      "mustContain": [
+        "collision-loaded.nbt",
+        "collision-landed.nbt",
+        "WorldCells.apply",
+        "WorldCollisionRules.compress"
+      ],
+      "fixHint": "Restore reviewed world collision implementation"
+    },
+    {
+      "id": "named-world-collision-undo",
+      "kind": "contains",
+      "why": "Preserve reversible real terrain collisions and bounded visual effects",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/world/WorldCollisionUndo.java",
+      "mustContain": [
+        "collision-unlanded.nbt",
+        "collision-undone.nbt",
+        "WorldCells.capture"
+      ],
+      "fixHint": "Restore reviewed world collision implementation"
+    },
+    {
+      "id": "named-world-collision-visuals",
+      "kind": "contains",
+      "why": "Preserve reversible real terrain collisions and bounded visual effects",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/world/WorldCollisionClient.java",
+      "mustContain": [
+        "WorldCollisionRules.trajectory",
+        "SCENES.size()>=8",
+        "WorldGateRenderer.ring"
+      ],
+      "fixHint": "Restore reviewed world collision implementation"
+    },
+    {
+      "id": "named-world-collision-packet",
+      "kind": "contains",
+      "why": "Preserve reversible real terrain collisions and bounded visual effects",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/network/WorldCollisionPacket.java",
+      "mustContain": [
+        "SAMPLE_LIMIT",
+        "CLIENTBOUND"
+      ],
+      "fixHint": "Restore reviewed world collision implementation"
+    },
+    {
+      "id": "field-anomaly-registry",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/init/FieldAnomalies.java",
+      "mustContain": [
+        "SUNSHY_TILE",
+        "BLUE_HORSE",
+        "POPPY_CORPSE",
+        "ANOMALY_ARCHIVES"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "field-anomaly-register-hook",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/McanomalyarchivesMod.java",
+      "mustContain": [
+        "FieldAnomalies.register(modEventBus)"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "sunshy-infection",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/sunshy/SunshyInfection.java",
+      "mustContain": [
+        "SunshyRules.mature",
+        "DoublePlantBlock.placeAt",
+        "isWasDeath"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "sunshy-containment",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/sunshy/SunshyBlockEntity.java",
+      "mustContain": [
+        "SunshyRules.radius",
+        "NIGHT_VISION",
+        "Darkness"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "blue-horse-death",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/bluehorse/BlueHorseEntity.java",
+      "mustContain": [
+        "!exploded",
+        "server.explode",
+        "BLUE_MEAT"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "poppy-corpse-lifecycle",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/poppy/PoppyCorpseEntity.java",
+      "mustContain": [
+        "PoppyCorpseCreated",
+        "Decay",
+        "CORN_POPPY"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "field-anomaly-renderers",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/client/renderer/FieldAnomalyRenderers.java",
+      "mustContain": [
+        "List.of(headParts,other)",
+        "CorpseRenderer",
+        "BLUE_MEAT"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "sunshy-body-transform",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/mixin/SunshyBodyMixin.java",
+      "mustContain": [
+        "At.Shift.AFTER",
+        "pushPose()V",
+        "sunshy$restore",
+        "sunshy$rigid"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "poppy-corpse-player-hook",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/poppy/PoppyAddictionSystem.java",
+      "mustContain": [
+        "PoppyCorpseEntity.looking",
+        "PoppyCorpseEntity.spawn"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "poppy-corpse-npc-hook",
+      "kind": "contains",
+      "why": "Preserve field anomaly mechanics after regeneration",
+      "path": "src/main/java/net/mcreator/mcanomalyarchives/events/PlayerLookAtCornPoppyListener.java",
+      "mustContain": [
+        "PoppyCorpseEntity.looking",
+        "PoppyCorpseEntity.spawn"
+      ],
+      "fixHint": "Restore the reviewed field anomaly implementation"
+    },
+    {
+      "id": "sunshy-body-mixin-registration",
+      "kind": "contains",
+      "why": "Preserve infection body rendering",
+      "path": "src/main/resources/mcanomalyarchives.mixins.json",
+      "mustContain": [
+        "\"SunshyBodyMixin\""
+      ],
+      "fixHint": "Restore the client-only SunshyBodyMixin registration"
+    },
+{
+  "id": "sunshy-first-person",
+  "kind": "contains",
+  "why": "Keep infection shielding cosmetic and action interruptible",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/client/SunshyVisionClient.java",
+  "mustContain": [
+    "RenderHandEvent",
+    "keyAttack.isDown()",
+    "keyUse.isDown()",
+    "getSkin().texture()",
+    "actionGrace"
+  ],
+  "fixHint": "Restore reviewed Sunshy first-person rendering"
+},
+{
+  "id": "sunshy-post-effect",
+  "kind": "contains",
+  "why": "Keep reference-style photophobia filter without replacing other post chains",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/client/render/SunshyPostEffect.java",
+  "mustContain": [
+    "sunshy_swap",
+    "SunshyVisionClient.active()",
+    "bindWrite(true)"
+  ],
+  "fixHint": "Restore Sunshy post effect"
+},
+{
+  "id": "sunshy-body-proportions",
+  "kind": "contains",
+  "why": "Preserve reviewed reference-based Sunshy presentation",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/mixin/SunshyBodyMixin.java",
+  "mustContain": [
+    "SunshyBodyShape.at",
+    "sunshy$copy",
+    "SunshyGrowth.render",
+    "part.xScale=r[6]"
+  ],
+  "fixHint": "Restore reviewed Sunshy presentation"
+},
+{
+  "id": "sunshy-dark-colours",
+  "kind": "contains",
+  "why": "Preserve reviewed reference-based Sunshy presentation",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/client/SunshyTextures.java",
+  "mustContain": [
+    ".82f-.12f",
+    "CACHE.size()>128",
+    "ResourceManagerReloadListener"
+  ],
+  "fixHint": "Restore reviewed Sunshy presentation"
+},
+{
+  "id": "sunshy-layer-mixin",
+  "kind": "contains",
+  "why": "Preserve reviewed reference-based Sunshy presentation",
+  "path": "src/main/resources/mcanomalyarchives.mixins.json",
+  "mustContain": [
+    "SunshyLayerTextureMixin"
+  ],
+  "fixHint": "Restore reviewed Sunshy presentation"
+},
+{
+  "id": "sunshy-visible-status",
+  "kind": "contains",
+  "why": "Preserve reviewed reference-based Sunshy presentation",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/sunshy/SunshyInfection.java",
+  "mustContain": [
+    "applyPhotophobia(e,0)",
+    "MobEffectInstance.INFINITE_DURATION,stage,false,false,true"
+  ],
+  "fixHint": "Restore reviewed Sunshy presentation"
+},
+{
+  "id": "mental-server-recovery",
+  "kind": "contains",
+  "why": "Preserve independent emotion telemetry and bounded sanity recovery",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/events/SanityRecoveryHandler.java",
+  "mustContain": [
+    "MentalRules.advanceRecovery",
+    "getSongPlayer().isPlaying()",
+    "conversationCooldown",
+    "assistCooldown"
+  ],
+  "fixHint": "Restore mental-state implementation"
+},
+{
+  "id": "mental-authoritative-sync",
+  "kind": "contains",
+  "why": "Preserve independent emotion telemetry and bounded sanity recovery",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/sanity/DirtyPlayerSanityTracker.java",
+  "mustContain": [
+    "MentalState.mood(player)",
+    "MentalState.strength(player)",
+    "MentalState.recovery(player)"
+  ],
+  "fixHint": "Restore mental-state implementation"
+},
+{
+  "id": "mental-client-episodes",
+  "kind": "contains",
+  "why": "Preserve independent emotion telemetry and bounded sanity recovery",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/client/SanityScreenEffects.java",
+  "mustContain": [
+    "nextEpisode=",
+    "silhouette=candidate",
+    "reset()"
+  ],
+  "fixHint": "Restore mental-state implementation"
+},
+{
+  "id": "mental-poppy-source",
+  "kind": "contains",
+  "why": "Preserve independent emotion telemetry and bounded sanity recovery",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/anomaly/poppy/PoppyAddictionSystem.java",
+  "mustContain": [
+    "MentalState.pressure(player,2"
+  ],
+  "fixHint": "Restore mental-state implementation"
+},
+{
+  "id": "mental-monitor-reading",
+  "kind": "contains",
+  "why": "Preserve independent emotion telemetry and bounded sanity recovery",
+  "path": "src/main/java/net/mcreator/mcanomalyarchives/client/SanityMonitorHudOverlay.java",
+  "mustContain": [
+    "MentalRules.EMOTIONS",
+    "MentalRules.RECOVERY"
+  ],
+  "fixHint": "Restore mental-state implementation"
+},
+{
+  "id": "sunshy-upper-cutout",
+  "kind": "contains",
+  "why": "Transparent plant pixels must not render as opaque black rectangles",
+  "path": "src/main/resources/assets/mcanomalyarchives/models/block/sunshy_upper.json",
+  "mustContain": [
+    "\"render_type\": \"minecraft:cutout\""
+  ],
+  "fixHint": "Restore plant cutout render type"
+},
+{
+  "id": "sunshy-lower-cutout",
+  "kind": "contains",
+  "why": "Transparent plant pixels must not render as opaque black rectangles",
+  "path": "src/main/resources/assets/mcanomalyarchives/models/block/sunshy_lower.json",
+  "mustContain": [
+    "\"render_type\": \"minecraft:cutout\""
+  ],
+  "fixHint": "Restore plant cutout render type"
+}
+]
 }

@@ -25,11 +25,12 @@ public final class NameRules {
 		ERASE,
 		/** 「地球」：极限命名（正片靠负值唱片兜底，本模组尚未实装） */
 		EARTH,
+        WORLD,
 		/** 乱码名字：与 UO-002 同源的乱码物品 */
 		GARBAGE
 	}
 
-	private static final Set<String> ERASE = Set.of("无", "空", "無", "nothing", "void", "null", "none", "empty");
+	private static final Set<String> ERASE = Set.of("无", "空", "無", "nothing", "void", "null", "none", "empty", "滚木", "棍木", "棍母");
 
 	private static final Set<String> EARTH = Set.of("地球", "earth", "the earth", "theearth");
 
@@ -48,6 +49,7 @@ public final class NameRules {
 		if (ERASE.contains(lower) || ERASE.contains(name)) {
 			return Special.ERASE;
 		}
+        if (name.equals("世界") || lower.equals("world") || lower.equals("the world")) return Special.WORLD;
 		if (EARTH.contains(lower) || EARTH.contains(name)) {
 			return Special.EARTH;
 		}

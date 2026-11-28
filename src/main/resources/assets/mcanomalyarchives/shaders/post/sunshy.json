@@ -1,0 +1,12 @@
+{
+  "targets": [
+    "sunshy_swap"
+  ],
+  "passes": [
+    {
+      "name": "mcanomalyarchives:sunshy",
+      "intarget": "minecraft:main",
+      "outtarget": "sunshy_swap"
+    }
+  ]
+}

@@ -29,7 +29,7 @@ public final class CodexObservations {
         new Note("name_absorb", 7), new Note("name_compression", 7),
         new Note("tree_chase", 10), new Note("tree_replant", 10), new Note("tree_exposure", 10),
         new Note("sheep_blessing", 11),
-        new Note("sheep_calamity", 11), new Note("sheep_blink", 11));
+        new Note("sheep_calamity", 11), new Note("sheep_blink", 11), new Note("sunshy_dark",12), new Note("sunshy_infection",12), new Note("blue_horse_blast",13),new Note("poppy_bloom",2));
 
     private CodexObservations() { }
 

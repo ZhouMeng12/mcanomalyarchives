@@ -66,6 +66,7 @@ public final class PoppyAddictionSystem {
                 // An acquired source stays fixed throughout addiction, including giant-flower gaze.
                 if (!looking && level == 0) looking = acquire(player, s);
                 if (looking) {
+                    net.mcreator.mcanomalyarchives.sanity.MentalState.pressure(player,2,Math.min(99,40+s.ticks/30),10);
                     boolean newSession=s.route<0;
                     s.route=0;
                     if(newSession)s.seed=player.getRandom().nextLong();
@@ -85,7 +86,8 @@ public final class PoppyAddictionSystem {
                         player.addEffect(new MobEffectInstance(McanomalyarchivesModMobEffects.ADDICTE, 60, level - 1, false, true));
                         if (level >= 4 && s.anchor == null) s.anchor = player.position();
                         if (PoppyAddictionRules.lethal(s.ticks)) {
-                            execute(player); reset(player, s); continue;
+                            boolean blooms=s.cloud==null||player.serverLevel().getEntity(s.cloud) instanceof PoppyCorpseEntity;
+                            execute(player); if(blooms&&!player.isAlive())PoppyCorpseEntity.spawn(player); reset(player, s); continue;
                         }
                     }
                 } else if (level > 0) {
@@ -118,6 +120,8 @@ public final class PoppyAddictionSystem {
             s.dimension = player.level().dimension().location().toString();
             calm(player, s.flower); return true;
         }
+        var corpse=PoppyCorpseEntity.looking(player);
+        if(corpse!=null){s.cloud=corpse.getUUID();s.entityId=-1;s.flower=null;s.dimension=player.level().dimension().location().toString();return true;}
         SmallStangeCloudEntity nearest = null;
         double distance = 24 * 24;
         for (var cloud : player.level().getEntitiesOfClass(SmallStangeCloudEntity.class, player.getBoundingBox().inflate(24))) {
@@ -142,6 +146,7 @@ public final class PoppyAddictionSystem {
     private static Vec3 source(ServerPlayer player, State s) {
         if (s.cloud != null) {
             var entity = player.serverLevel().getEntity(s.cloud);
+            if(entity instanceof PoppyCorpseEntity corpse&&!corpse.isRemoved()){s.entityId=-1;return corpse.flower();}
             if (!(entity instanceof SmallStangeCloudEntity cloud) || !cloud.isAlive() || !cloud.isRed()) return null;
             s.entityId = cloud.getId();
             return cloud.position().add(0, -0.33, 0);

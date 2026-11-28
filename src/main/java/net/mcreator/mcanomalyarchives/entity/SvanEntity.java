@@ -62,7 +62,7 @@ public class SvanEntity extends ControllableMonster {
 			}
 		});
 		this.goalSelector.addGoal(2, new AvoidPoppyGoal(this));
-		this.goalSelector.addGoal(3, new WatchCornPoppyGoal(this));
+        goalSelector.addGoal(3, new WatchCornPoppyGoal(this));
 		this.goalSelector.addGoal(4, new StayGoal(this));
 		this.goalSelector.addGoal(5, new FollowPlayerGoal(this));
 		this.goalSelector.addGoal(6, new ControlledWanderGoal(this, 1));

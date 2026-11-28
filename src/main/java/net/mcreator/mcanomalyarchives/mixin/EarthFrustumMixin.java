@@ -22,11 +22,13 @@ public abstract class EarthFrustumMixin {
         double x = center.getX() + .5, y = center.getY() + .5, z = center.getZ() + .5;
         double dx = x - Math.max(box.minX, Math.min(box.maxX, x));
         double dz = z - Math.max(box.minZ, Math.min(box.maxZ, z));
-        if (dx * dx + dz * dz > 128 * 128 || box.minY > y + 256 || box.maxY < y - 256) return;
+        double radius = net.mcreator.mcanomalyarchives.anomaly.earth.EarthRules.visualRadius(age);
+        if (dx * dx + dz * dz > radius * radius || box.minY > y + 256 || box.maxY < y - 256) return;
+        double margin = Math.max(80, radius * .9);
         earth$expandedCheck = true;
         try {
-            ci.setReturnValue(((Frustum)(Object)this).isVisible(new AABB(box.minX - 80, box.minY - 128,
-                box.minZ - 80, box.maxX + 80, box.maxY, box.maxZ + 80)));
+            ci.setReturnValue(((Frustum)(Object)this).isVisible(new AABB(box.minX - margin, box.minY - 384,
+                box.minZ - margin, box.maxX + margin, box.maxY + 256, box.maxZ + margin)));
         } finally { earth$expandedCheck = false; }
     }
 }
