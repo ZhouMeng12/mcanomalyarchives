@@ -13,6 +13,7 @@ import net.mcreator.mcanomalyarchives.entity.AnbulaEntity;
 public class AnbulaOwnerHurtTargetGoal extends Goal {
 	private final AnbulaEntity anbula;
 	private LivingEntity owner;
+    private int handledTimestamp = -1;
 
 	public AnbulaOwnerHurtTargetGoal(AnbulaEntity anbula) {
 		this.anbula = anbula;
@@ -23,6 +24,8 @@ public class AnbulaOwnerHurtTargetGoal extends Goal {
 		if (anbula.isFaint() || !anbula.hasOwner()) return false;
 		owner = anbula.level().getPlayerByUUID(anbula.getOwnerUUID());
 		if (owner == null || !owner.isAlive()) return false;
+        if (!AnbulaCombatRules.recentEvent(owner.tickCount, owner.getLastHurtMobTimestamp(), handledTimestamp)) return false;
+        if (!anbula.validEnemy(owner.getLastHurtMob())) return false;
 		LivingEntity target = owner.getLastHurtMob();
 		// 与 canContinueToUse() 保持一致：排除创造模式玩家。
 		// 否则 canUse() 恒真 + canContinueToUse() 排除创造 → 每 tick 重复 start() → 反复 enterBerserk()
@@ -30,21 +33,14 @@ public class AnbulaOwnerHurtTargetGoal extends Goal {
 				&& !(target instanceof Player p && p.getAbilities().instabuild);
 	}
 
-	@Override
-	public boolean canContinueToUse() {
-		LivingEntity target = anbula.getTarget();
-		return target != null && target.isAlive() && target != anbula
-				&& !(target instanceof Player p && p.getAbilities().instabuild);
-	}
+    @Override public boolean canContinueToUse() { return false; }
 
-	@Override
-	public void start() {
-		LivingEntity target = owner != null ? owner.getLastHurtMob() : null;
-		if (target != null && target.isAlive() && target != anbula) {
-			if (!anbula.isBerserk()) {
-				anbula.enterBerserk(); // 进入狂暴帮战
-			}
-			anbula.setTarget(target);
-		}
-	}
+    @Override
+    public void start() {
+        LivingEntity target = owner == null ? null : owner.getLastHurtMob();
+        if (target != null) {
+            handledTimestamp = owner.getLastHurtMobTimestamp();
+            anbula.engage(target, owner.getHealth() < owner.getMaxHealth() * .35f);
+        }
+    }
 }

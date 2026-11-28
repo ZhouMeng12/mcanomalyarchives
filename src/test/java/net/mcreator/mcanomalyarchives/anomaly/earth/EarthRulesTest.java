@@ -63,9 +63,17 @@ class EarthRulesTest {
         float previous=10;
         for(int tick=61;tick<=600;tick++) {
             float radius=EarthRules.visualRadius(tick);
-            assertTrue(radius>=previous && radius<=256); previous=radius;
+            assertTrue(radius>=previous && radius<=512); previous=radius;
         }
-        assertEquals(256,EarthRules.visualRadius(540));
-        assertEquals(256,EarthRules.visualRadius(10000));
+        assertEquals(512,EarthRules.visualRadius(540));
+        assertEquals(512,EarthRules.visualRadius(10000));
+    }
+    @Test void specialRecallEndsWithAftermathRatherThanRetainingAnUnlimitedOldCheckpoint() {
+        assertTrue(EarthRules.canRecall(0));
+        assertTrue(EarthRules.canRecall(EarthRules.BLAST_AGE));
+        assertTrue(EarthRules.canRecall(EarthRules.END_AGE-1));
+        assertFalse(EarthRules.canRecall(EarthRules.END_AGE));
+        assertFalse(EarthRules.canRecall(24000));
+        assertFalse(EarthRules.canRecall(-1));
     }
 }

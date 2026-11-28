@@ -15,16 +15,16 @@ import net.mcreator.mcanomalyarchives.mixin.CameraAccessor;
 import net.mcreator.mcanomalyarchives.sanity.PlayerSanity;
 import net.mcreator.mcanomalyarchives.client.SanityScreenEffects;
 
-import java.util.Random;
 
 public class SanityClientHandler {
 
     private static volatile int cachedSanity = PlayerSanity.MAX_SANITY;
-    private static final Random RANDOM = new Random();
+    public static int emotion=0, emotionStrength=35, recovery=4;
+    public static void updateMental(int mood,int strength,int state) {
+        emotion=net.mcreator.mcanomalyarchives.sanity.MentalRules.mood(mood);
+        emotionStrength=Math.clamp(strength,0,100);recovery=Math.clamp(state,0,4);
+    }
     
-    // Noise: random 2x2 pixel dots scattered across screen
-    private static final int MAX_NOISE_DOTS = 800;
-    private static final int NOISE_DOT_SIZE = 2;
 
     public static void init() {
         if (FMLEnvironment.dist.isClient()) {
@@ -43,6 +43,7 @@ public class SanityClientHandler {
     @SubscribeEvent
     public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         cachedSanity = PlayerSanity.MAX_SANITY;
+        updateMental(0,35,4);SanityScreenEffects.reset();
     }
 
     @SubscribeEvent
@@ -62,67 +63,25 @@ public class SanityClientHandler {
     }
 
     @SubscribeEvent
-    public void onRenderGuiPost(RenderGuiEvent.Post event) {
-        float vignette = SanityScreenEffects.vignetteStrength;
-        float desat = SanityScreenEffects.desaturationStrength;
-        float daze = SanityScreenEffects.dazePulse;
-        float noise = SanityScreenEffects.noiseIntensity;
-
-        if (vignette <= 0.0f && desat <= 0.0f && noise <= 0.0f) return;
-
-        var guiGraphics = event.getGuiGraphics();
-        int width = guiGraphics.guiWidth();
-        int height = guiGraphics.guiHeight();
-        float shortSide = Math.min(width, height);
-
-        // === Noise: random 2x2 pixel dots (TV snow) ===
-        if (noise > 0.0f) {
-            int alpha = (int) (noise * 0.55f * 255);
-            int whiteColor = (alpha << 24) | 0xFFFFFF;
-            int blackColor = alpha << 24;
-            int dotCount = (int) (MAX_NOISE_DOTS * noise);
-            
-            for (int i = 0; i < dotCount; i++) {
-                int x = RANDOM.nextInt(width - NOISE_DOT_SIZE);
-                int y = RANDOM.nextInt(height - NOISE_DOT_SIZE);
-                guiGraphics.fill(x, y, x + NOISE_DOT_SIZE, y + NOISE_DOT_SIZE,
-                        RANDOM.nextBoolean() ? whiteColor : blackColor);
-            }
-
-            // Scanlines over noise
-            float scanAlpha = noise * 0.45f;
-            int scanColor = (int) (scanAlpha * 255) << 24;
-            int lineGap = 3;
-            for (int y = 0; y < height; y += lineGap) {
-                guiGraphics.fill(0, y, width, y + 1, scanColor);
-            }
+    public void onRenderGuiPre(RenderGuiEvent.Pre event) {
+        var mc=Minecraft.getInstance();
+        if(mc.player==null||!mc.player.isAlive()||mc.player.isCreative()||mc.player.isSpectator()||mc.screen!=null)return;
+        var gui=event.getGuiGraphics();int w=gui.guiWidth(),h=gui.guiHeight();
+        // Short peripheral pulse only: the central image and subsequent HUD remain readable.
+        float strength=SunshyVisionClient.active()?0:SanityScreenEffects.vignetteStrength;
+        int width=Math.max(1,w/12);
+        for(int i=0;i<width;i++){
+            int alpha=(int)(strength*45*(1f-(float)i/width));
+            gui.fill(i,0,i+1,h,alpha<<24);gui.fill(w-i-1,0,w-i,h,alpha<<24);
         }
-
-        // === Vignette: multi-layer radial gradient (tunnel vision) ===
-        if (vignette > 0.0f) {
-            int layers = 20;
-            for (int i = 0; i < layers; i++) {
-                float t = (float) i / (layers - 1);
-                // Offset from each edge: from ~2% to ~35% of short side
-                int offset = (int) (shortSide * (0.02f + t * 0.33f));
-                // Alpha decreases from outer to inner: edges dark, center clear
-                int alpha = (int) (vignette * (1.0f - t * 0.88f) * 80);
-                int color = alpha << 24;
-
-                guiGraphics.fill(0, 0, width, offset, color);
-                guiGraphics.fill(0, height - offset, width, height, color);
-                guiGraphics.fill(0, offset, offset, height - offset, color);
-                guiGraphics.fill(width - offset, offset, width, height - offset, color);
+        // Tears are specific to sadness; never turn other low-sanity states into crying.
+        if(emotion==2&&emotionStrength>=35){
+            float time=(mc.player.tickCount+mc.getTimer().getGameTimeDeltaPartialTick(false));
+            for(int i=0;i<2;i++){
+                int y=(int)((time+i*62)%140/140f*(h+50))-50;
+                int x=i==0?w/18:w-w/18;
+                gui.fillGradient(x,y,x+2,y+35,0x006ca8b5,((int)(emotionStrength*.65f)<<24)|0xb7d4dc);
             }
-        }
-
-        // === Desaturation overlay: trance-like gray wash ===
-        if (desat > 0.0f) {
-            float dazeFactor = daze * 0.5f + 0.5f;
-            float overlayAlpha = desat * 0.22f * dazeFactor;
-            int gray128 = 128;
-            int overlayColor = ((int) (overlayAlpha * 255) << 24) | (gray128 << 16) | (gray128 << 8) | gray128;
-            guiGraphics.fill(0, 0, width, height, overlayColor);
         }
     }
 }

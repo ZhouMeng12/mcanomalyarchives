@@ -108,6 +108,7 @@ public final class RewindService {
         NegativeMusicDiscItem.synchronize(jukebox.getTheItem(), level);
         var existing = WORLDS.get(level);
         if (existing != null && existing.active != null) return;
+        if (net.mcreator.mcanomalyarchives.anomaly.world.WorldRecall.activate(level,jukebox)) return;
         if (EarthCheckpoint.activate(level, jukebox)) return;
         World world = WORLDS.computeIfAbsent(level, ignored -> new World());
         BlockPos pos = jukebox.getBlockPos().immutable();
@@ -134,26 +135,27 @@ public final class RewindService {
     }
 
     public static boolean frozen(net.minecraft.world.level.Level level, BlockPos pos) {
-        if (restoring || !(level instanceof ServerLevel server)) return false;
-        if (EarthCheckpoint.frozen(server, pos)) return true;
+        if (restoring || net.mcreator.mcanomalyarchives.anomaly.world.WorldTransfer.writing() || !(level instanceof ServerLevel server)) return false;
+        if (EarthCheckpoint.frozen(server, pos)||net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.frozen(server,pos)) return true;
         World world = WORLDS.get(server);
         return world != null && world.active != null && (world.active.center.distSqr(pos) <= 54 * 54 || EarthService.affected(server, world.active.center, pos));
     }
     public static boolean frozenCore(net.minecraft.world.level.Level level, BlockPos pos) {
         if (!frozen(level, pos)) return false;
-        if (EarthCheckpoint.frozen((ServerLevel)level, pos)) return true;
+        if (EarthCheckpoint.frozen((ServerLevel)level, pos)||net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.frozen((ServerLevel)level,pos)) return true;
         var world = WORLDS.get((ServerLevel)level);
         return world != null && world.active != null && RewindSnapshot.inside(world.active.center, pos);
     }
     public static boolean restoring() { return restoring; }
     private static boolean trackedEntity(Entity entity) {
+        if (net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.held(entity)) return true;
         if (restoring || !(entity.level() instanceof ServerLevel level)) return false;
         World world = WORLDS.get(level);
         return world != null && world.active != null && world.active.trackedActors.contains(entity.getUUID());
     }
     public static boolean locked(Player player) {
         if (restoring || !(player.level() instanceof ServerLevel level)) return false;
-        if (EarthCheckpoint.frozen(level, player.blockPosition())) return true;
+        if (EarthCheckpoint.frozen(level, player.blockPosition())||net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.frozen(level,player.blockPosition())) return true;
         World world = WORLDS.get(level);
         return world != null && world.active != null && (world.active.participants.contains(player.getUUID())
                 || player.distanceToSqr(Vec3.atCenterOf(world.active.center)) <= 54 * 54);
@@ -168,6 +170,7 @@ public final class RewindService {
                 || (event.getEntity() instanceof Player player && locked(player))) event.setCanceled(true);
     }
     @SubscribeEvent public static void join(EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() && net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.frozen(event.getLevel(),event.getEntity().blockPosition())) return;
         if (suppressSpawns || frozen(event.getLevel(), event.getEntity().blockPosition())) event.setCanceled(true);
     }
     @SubscribeEvent public static void droppedDiscTick(EntityTickEvent.Post event) {
@@ -191,6 +194,7 @@ public final class RewindService {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         long tick = event.getServer().getTickCount();
         for (ServerLevel level : event.getServer().getAllLevels()) {
+            if (net.mcreator.mcanomalyarchives.anomaly.world.WorldRecall.tick(level)) continue;
             if (EarthCheckpoint.tick(level)) continue;
             World world = WORLDS.computeIfAbsent(level, ignored -> new World());
             if (world.active != null) { animate(level, world); continue; }
@@ -291,7 +295,7 @@ public final class RewindService {
                 }
                 active.previewIndex--;
             }
-            sendVisual(level, active, Math.min(DURATION - 1, active.age), active.frames.get(index).state().snapshot);
+            sendVisual(level, active, Math.min(50, active.age), active.frames.get(index).state().snapshot);
             EarthService.preview(level, active.center, active.frames.get(index).state().earth);
             if (active.age < DURATION) return;
             restoring = true;
@@ -502,7 +506,7 @@ public final class RewindService {
         for (ServerPlayer player : viewers(level, active)) player.connection.send(new ClientboundBlockUpdatePacket(BlockPos.of(pos), state));
     }
     private static List<ServerPlayer> viewers(ServerLevel level, Active active) {
-        return level.players().stream().filter(p -> active.participants.contains(p.getUUID()) || p.distanceToSqr(Vec3.atCenterOf(active.center)) < 72 * 72).toList();
+        return level.players().stream().filter(p -> active.participants.contains(p.getUUID()) || p.distanceToSqr(Vec3.atCenterOf(active.center)) < 256 * 256).toList();
     }
     private static void sendVisual(ServerLevel level, Active active, int age, RewindSnapshot snapshot) {
         List<RewindVisualPacket.Pose> poses = new ArrayList<>();
@@ -532,6 +536,12 @@ public final class RewindService {
         finish(level, world);
     }
     private static void finish(ServerLevel level, World world) {
+        if (world.active != null) {
+            var packet = new RewindVisualPacket(world.active.center, DURATION, List.of());
+            // Restoration may have teleported viewers outside the original audience.
+            for (ServerPlayer player : level.getServer().getPlayerList().getPlayers())
+                PacketDistributor.sendToPlayer(player, packet);
+        }
         world.active = null;
         world.requests.clear();
         for (Watch watch : world.watches.values()) { watch.history.clear(); watch.pending.clear(); watch.lastSample = Long.MIN_VALUE; }

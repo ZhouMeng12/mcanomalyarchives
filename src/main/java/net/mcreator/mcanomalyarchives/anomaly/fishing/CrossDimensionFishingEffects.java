@@ -1,7 +1,6 @@
 package net.mcreator.mcanomalyarchives.anomaly.fishing;
 
 import net.mcreator.mcanomalyarchives.McanomalyarchivesMod;
-import net.mcreator.mcanomalyarchives.item.StrangeFishingRodItem;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -22,17 +21,12 @@ import org.joml.Vector3f;
 public final class CrossDimensionFishingEffects {
 	private CrossDimensionFishingEffects() { }
 
-	private static boolean hasRod(Player player) {
-		return player != null && (player.getMainHandItem().getItem() instanceof StrangeFishingRodItem
-				|| player.getOffhandItem().getItem() instanceof StrangeFishingRodItem);
-	}
-
 	@SubscribeEvent
 	public static void tickHook(EntityTickEvent.Post event) {
 		if (!(event.getEntity() instanceof FishingHook hook) || !(hook.level() instanceof ServerLevel level)
 				|| hook.isRemoved() || hook.tickCount % 10 != 0 || !hook.isInWater()) return;
 		Player player = hook.getPlayerOwner();
-		if (!hasRod(player) || player.level() != level || !player.isAlive()) return;
+		if (player == null || !StrangeRodCasting.isStrangeHook(hook) || player.level() != level || !player.isAlive()) return;
 		double intensity = Math.clamp((hook.distanceTo(player) - 2) / 13.0, 0, 1);
 		if (intensity < .15) return;
 		double radius = .2 + intensity * .6;
@@ -48,7 +42,7 @@ public final class CrossDimensionFishingEffects {
 	}
 
 	public static void open(ServerLevel level, FishingHook hook, Player player, double weirdness) {
-		Vec3 center = hook.position().add(0, .45, 0);
+        Vec3 center = hook.position().add(0, .45, 0);
 		DustParticleOptions edge = new DustParticleOptions(new Vector3f(.55f, .2f, .95f), 1.2f);
 		double radius = .5 + weirdness * 1.1;
 		Vec3 axis = player.position().subtract(center).multiply(1, 0, 1).normalize();

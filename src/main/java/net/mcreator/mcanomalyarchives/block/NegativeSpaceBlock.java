@@ -25,7 +25,9 @@ public final class NegativeSpaceBlock extends Block {
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(AGE, MATERIAL); }
     @Override public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-        if (!level.isClientSide && !old.is(this)) level.scheduleTick(pos, this, NegativeSpaceLifetime.STEP_TICKS);
+        if (!level.isClientSide && !old.is(this)) {
+            level.scheduleTick(pos, this, NegativeSpaceLifetime.STEP_TICKS);
+        }
     }
     @Override public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         int next = NegativeSpaceLifetime.nextAge(state.getValue(AGE));

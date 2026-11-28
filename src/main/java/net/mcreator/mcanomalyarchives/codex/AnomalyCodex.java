@@ -89,7 +89,9 @@ public final class AnomalyCodex {
 			new Entry("UO-011", key("uo011.name"), key("uo011.info"), key("uo011.trait"), key("uo011.level"),
 					key("uo011.protocol"), Unlock.ENTITY, "mcanomalyarchives:strange_tree"),
 			new Entry("UO-012", key("uo012.name"), key("uo012.info"), key("uo012.trait"), key("uo012.level"),
-					key("uo012.protocol"), Unlock.ENTITY, "mcanomalyarchives:pink_sheep"));
+					key("uo012.protocol"), Unlock.ENTITY, "mcanomalyarchives:pink_sheep"),
+            new Entry("UO-014",key("uo014.name"),key("uo014.info"),key("uo014.trait"),key("uo014.level"),key("uo014.protocol"),Unlock.ITEM,"mcanomalyarchives:sunshy"),
+            new Entry("UD-002-2",key("ud0022.name"),key("ud0022.info"),key("ud0022.trait"),key("ud0022.level"),key("ud0022.protocol"),Unlock.ENTITY,"mcanomalyarchives:blue_horse"));
 
 	public static final int TOTAL = ENTRIES.size();
 
@@ -182,6 +184,7 @@ public final class AnomalyCodex {
 		if (hit instanceof net.minecraft.world.phys.BlockHitResult blockHit) {
 			String block = BuiltInRegistries.BLOCK.getKey(level.getBlockState(blockHit.getBlockPos()).getBlock()).toString();
 			if (block.equals("mcanomalyarchives:corn_poppy")) unlock(player, 2, level);
+            if (block.equals("mcanomalyarchives:sunshy")) unlock(player,indexOf("UO-014"),level);
 		}
 		for (int i = 0; i < TOTAL; i++) {
 			Entry entry = ENTRIES.get(i);

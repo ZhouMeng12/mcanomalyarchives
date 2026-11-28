@@ -30,7 +30,9 @@ public class PickupWeaponGoal extends Goal {
 	private static final int SEARCH_RANGE = 16;
 	private static final double PICKUP_RANGE = 1.5;
 	private static final int REPATH_INTERVAL = 20;
-	private int ticksSinceLastRepath;
+	private int ticksSinceLastRepath, nextSearch, pursuitStart;
+    private final java.util.Map<java.util.UUID,Integer> unreachable=new java.util.HashMap<>();
+    private Path selectedPath;
 
 	public PickupWeaponGoal(Monster mob) {
 		this(mob, 1.0);
@@ -52,50 +54,42 @@ public class PickupWeaponGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (mob instanceof AnbulaEntity anbula && anbula.isFaint()) {
+		if (mob instanceof AnbulaEntity anbula && (anbula.isFaint() || anbula.isCombatActive())) {
 			return false;
 		}
 
-		targetWeapon = findNearestWeapon();
+        if(mob.tickCount<nextSearch) return false;
+        nextSearch=mob.tickCount+20;
+        unreachable.entrySet().removeIf(e->e.getValue()<=mob.tickCount);
+        targetWeapon = findNearestWeapon();
 		return targetWeapon != null;
 	}
 
-	@Override
-	public boolean canContinueToUse() {
-		if (targetWeapon == null || !targetWeapon.isAlive()) {
-			return false;
-		}
+    @Override
+    public boolean canContinueToUse() {
+        if(targetWeapon==null || !eligible(targetWeapon)) return false;
+        if(mob.tickCount-pursuitStart>160) { rejectTarget(); return false; }
+        return true; // allow tick() to actually pick up an item already within reach
+    }
 
-		if (mob instanceof AnbulaEntity anbula && anbula.isFaint()) {
-			return false;
-		}
-
-		double dist = mob.distanceToSqr(targetWeapon);
-		return dist > PICKUP_RANGE * PICKUP_RANGE;
-	}
-
-	@Override
-	public void start() {
-		if (targetWeapon != null) {
-			navigation.setMaxVisitedNodesMultiplier(2.0f);
-			// 立即开始寻路，避免等 tick() 内的 REPATH_INTERVAL(20) 才首次移动（原实现有 1 秒空窗）
-			moveToWeapon();
-		}
-	}
+    @Override
+    public void start() {
+        pursuitStart=mob.tickCount; ticksSinceLastRepath=0;
+        if(selectedPath!=null) navigation.moveTo(selectedPath,speed);
+    }
 
 	@Override
 	public void tick() {
-		if (targetWeapon == null || !targetWeapon.isAlive()) {
+		if (targetWeapon == null || !eligible(targetWeapon)) {
 			return;
 		}
 
 		mob.getLookControl().setLookAt(targetWeapon.position());
 
 		double dist = mob.distanceToSqr(targetWeapon);
-		if (dist <= PICKUP_RANGE * PICKUP_RANGE) {
+		if (dist <= PICKUP_RANGE * PICKUP_RANGE && mob.getSensing().hasLineOfSight(targetWeapon)) {
 			if (mob.isAlive() && !mob.isRemoved()) {
-				ItemStack stack = targetWeapon.getItem().copy();
-				mob.onItemPickup(targetWeapon);
+				ItemStack stack = targetWeapon.getItem().copyWithCount(1);
 
 				if (mob instanceof AnbulaEntity anbula) {
 					if (!tryAddOrUpgrade(anbula, stack)) {
@@ -108,8 +102,10 @@ public class PickupWeaponGoal extends Goal {
 					mob.setItemSlot(EquipmentSlot.MAINHAND, stack);
 				}
 
-				mob.take(targetWeapon, 1);
-				targetWeapon.discard();
+                mob.onItemPickup(targetWeapon);
+                mob.take(targetWeapon, 1);
+                ItemStack remaining=targetWeapon.getItem().copy(); remaining.shrink(1);
+                if(remaining.isEmpty()) targetWeapon.discard(); else targetWeapon.setItem(remaining);
 			}
 			targetWeapon = null;
 			return;
@@ -144,28 +140,7 @@ public class PickupWeaponGoal extends Goal {
 	 */
 	private boolean tryUpgradeReplace(AnbulaEntity anbula, ItemStack newWeapon) {
 		var inventory = anbula.getWeaponInventory();
-		int worstIndex = -1;
-		double worstScore = Double.MAX_VALUE;
-
-		for (int i = 0; i < inventory.size(); i++) {
-			ItemStack existing = inventory.get(i);
-
-			// 必须是同类型武器
-			if (!isSameType(newWeapon, existing)) continue;
-
-			double existingScore = getWeaponScore(existing);
-			double newScore = getWeaponScore(newWeapon);
-
-			// 新武器比现有的差，跳过
-			if (newScore <= existingScore) continue;
-
-			// 找同类型中最差的
-			if (existingScore < worstScore) {
-				worstScore = existingScore;
-				worstIndex = i;
-			}
-		}
-
+        int worstIndex = upgradeSlot(anbula,newWeapon);
 		if (worstIndex >= 0) {
 			// 丢弃旧武器，放入新武器
 			ItemStack oldWeapon = inventory.get(worstIndex);
@@ -182,6 +157,27 @@ public class PickupWeaponGoal extends Goal {
 
 		return false; // 没有可替换的
 	}
+
+    private int upgradeSlot(AnbulaEntity anbula,ItemStack newWeapon) {
+        var inventory=anbula.getWeaponInventory();
+        boolean[] types=new boolean[inventory.size()];
+        double[] scores=new double[inventory.size()];
+        for(int i=0;i<inventory.size();i++) { types[i]=isSameType(newWeapon,inventory.get(i)); scores[i]=getWeaponScore(inventory.get(i)); }
+        return WeaponPickupRules.upgradeSlot(types,scores,getWeaponScore(newWeapon));
+    }
+    private boolean eligible(ItemEntity item) {
+        if(!item.isAlive() || item.hasPickUpDelay() || !weaponSelector.test(item) || unreachable.containsKey(item.getUUID())) return false;
+        if(mob instanceof AnbulaEntity a) {
+            if(a.isFaint() || a.isCombatActive()) return false;
+            if(a.getMobState()==AnbulaEntity.STATE_STAY && a.distanceToSqr(item)>PICKUP_RANGE*PICKUP_RANGE) return false;
+            return a.getWeaponInventory().size()<4 || upgradeSlot(a,item.getItem())>=0;
+        }
+        return true;
+    }
+    private void rejectTarget() {
+        if(targetWeapon!=null) unreachable.put(targetWeapon.getUUID(),mob.tickCount+200);
+        targetWeapon=null; navigation.stop();
+    }
 
 	private boolean isSameType(ItemStack a, ItemStack b) {
 		// TACZ 枪械之间可以替换
@@ -227,46 +223,25 @@ public class PickupWeaponGoal extends Goal {
 	@Override
 	public void stop() {
 		targetWeapon = null;
-		navigation.setMaxVisitedNodesMultiplier(1.0f);
+		selectedPath=null;
 		navigation.stop();
 	}
 
-	private ItemEntity findNearestWeapon() {
-		BlockPos mobPos = mob.blockPosition();
-		ItemEntity closest = null;
-		double closestDist = Double.MAX_VALUE;
-
-		List<ItemEntity> nearbyItems = level.getEntitiesOfClass(ItemEntity.class,
-			new net.minecraft.world.phys.AABB(
-				mobPos.getX() - SEARCH_RANGE,
-				mobPos.getY() - SEARCH_RANGE / 2,
-				mobPos.getZ() - SEARCH_RANGE,
-				mobPos.getX() + SEARCH_RANGE,
-				mobPos.getY() + SEARCH_RANGE / 2,
-				mobPos.getZ() + SEARCH_RANGE
-			));
-
-		for (ItemEntity item : nearbyItems) {
-			if (weaponSelector.test(item)) {
-				double dist = mob.distanceToSqr(item);
-				if (dist < closestDist) {
-					closestDist = dist;
-					closest = item;
-				}
-			}
-		}
-
-		return closest;
-	}
-
-	private void moveToWeapon() {
-		if (targetWeapon == null) return;
-
-		Path path = navigation.createPath(targetWeapon, 0);
-		if (path != null && path.canReach()) {
-			navigation.moveTo(path, speed);
-		} else {
-			navigation.moveTo(targetWeapon.getX(), targetWeapon.getY(), targetWeapon.getZ(), speed);
-		}
-	}
+    private ItemEntity findNearestWeapon() {
+        var items=level.getEntitiesOfClass(ItemEntity.class,mob.getBoundingBox().inflate(SEARCH_RANGE,8,SEARCH_RANGE),this::eligible);
+        items.sort(java.util.Comparator.comparingDouble(mob::distanceToSqr));
+        for(ItemEntity item:items) {
+            if(mob.distanceToSqr(item)<=PICKUP_RANGE*PICKUP_RANGE && mob.getSensing().hasLineOfSight(item)) { selectedPath=null; return item; }
+            Path path=navigation.createPath(item,0);
+            if(path!=null && path.canReach()) { selectedPath=path; return item; }
+            unreachable.put(item.getUUID(),mob.tickCount+200);
+        }
+        return null;
+    }
+    private void moveToWeapon() {
+        if(targetWeapon==null) return;
+        Path path=navigation.createPath(targetWeapon,0);
+        if(path!=null && path.canReach()) navigation.moveTo(path,speed);
+        else rejectTarget();
+    }
 }

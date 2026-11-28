@@ -69,6 +69,10 @@ public class McanomalyarchivesMod {
 		McanomalyarchivesModFluids.REGISTRY.register(modEventBus);
 		McanomalyarchivesModFluidTypes.REGISTRY.register(modEventBus);
 		// Start of user code block mod init
+		net.mcreator.mcanomalyarchives.init.ArchiveCrew.ENTITIES.register(modEventBus);
+		net.mcreator.mcanomalyarchives.init.FieldAnomalies.register(modEventBus);
+		net.mcreator.mcanomalyarchives.anomaly.world.WorldRegistry.ENTITIES.register(modEventBus);
+		net.mcreator.mcanomalyarchives.init.ArchiveCrew.ITEMS.register(modEventBus);
 		net.mcreator.mcanomalyarchives.init.NamedMaterialBlocks.BLOCKS.register(modEventBus);
 		net.mcreator.mcanomalyarchives.init.NamedMaterialBlocks.ITEMS.register(modEventBus);
 		net.mcreator.mcanomalyarchives.init.UO007Blocks.REGISTRY.register(modEventBus);

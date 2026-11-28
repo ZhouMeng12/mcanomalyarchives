@@ -15,13 +15,18 @@ import net.mcreator.mcanomalyarchives.McanomalyarchivesMod;
 import net.mcreator.mcanomalyarchives.client.SanityClientHandler;
 
 @EventBusSubscriber
-public record SyncPlayerSanityPacket(int sanity) implements CustomPacketPayload {
+public record SyncPlayerSanityPacket(int sanity, int emotion, int strength, int recovery) implements CustomPacketPayload {
 	public static final Type<SyncPlayerSanityPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(McanomalyarchivesMod.MODID, "sync_player_sanity"));
 	public static final StreamCodec<RegistryFriendlyByteBuf, SyncPlayerSanityPacket> STREAM_CODEC = StreamCodec.composite(
 		net.minecraft.network.codec.ByteBufCodecs.INT,
 		SyncPlayerSanityPacket::sanity,
+        net.minecraft.network.codec.ByteBufCodecs.INT, SyncPlayerSanityPacket::emotion,
+        net.minecraft.network.codec.ByteBufCodecs.INT, SyncPlayerSanityPacket::strength,
+        net.minecraft.network.codec.ByteBufCodecs.INT, SyncPlayerSanityPacket::recovery,
 		SyncPlayerSanityPacket::new
 	);
+
+    public SyncPlayerSanityPacket(int sanity) { this(sanity,0,35,4); }
 
 	@Override
 	public Type<SyncPlayerSanityPacket> type() {
@@ -32,6 +37,7 @@ public record SyncPlayerSanityPacket(int sanity) implements CustomPacketPayload 
 		if (context.flow() == PacketFlow.CLIENTBOUND) {
 			context.enqueueWork(() -> {
 				SanityClientHandler.updateCachedSanity(message.sanity);
+                SanityClientHandler.updateMental(message.emotion, message.strength, message.recovery);
 			});
 		}
 	}

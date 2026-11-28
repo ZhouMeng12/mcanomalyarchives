@@ -29,4 +29,22 @@ class EarthShaderSourceTest {
         String once = EarthShaderSource.patch(true, "rendertype_translucent", TERRAIN);
         assertEquals(once, EarthShaderSource.patch(true, "rendertype_translucent", once));
     }
+    @Test void postEffectUniformsAreDeclaredInShader() throws Exception {
+        var path = java.nio.file.Path.of("src/main/resources/assets/mcanomalyarchives/shaders/program");
+        String fragment = java.nio.file.Files.readString(path.resolve("earth.fsh"));
+        var program = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(path.resolve("earth.json"))).getAsJsonObject();
+        var declared = new java.util.HashSet<String>();
+        var uniforms = java.util.regex.Pattern.compile("uniform\\s+\\w+\\s+([^;]+);").matcher(fragment);
+        while (uniforms.find()) for (String name : uniforms.group(1).split(",")) declared.add(name.trim());
+        for (var entry : program.getAsJsonArray("uniforms")) {
+            String name = entry.getAsJsonObject().get("name").getAsString();
+            // ProjMat belongs to Minecraft's blit vertex shader.
+            if (!name.equals("ProjMat")) assertTrue(declared.contains(name), "Missing GLSL uniform: " + name);
+        }
+    }
+    @Test void observerAndTerrainShareDisplacementAndFieldRadius() {
+        String patched = EarthShaderSource.patch(true, "rendertype_solid", TERRAIN);
+        assertTrue(patched.contains("mcaEarthDisplacement(viewPosition.xyz) - mcaEarthDisplacement(vec3(0.0))"));
+        assertTrue(patched.contains("max(10.0, McaEarthRadius)"));
+    }
 }

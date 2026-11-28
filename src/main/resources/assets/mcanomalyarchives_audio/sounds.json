@@ -1,0 +1,50 @@
+{
+  "earth_charge": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:earth_charge",
+        "stream": false
+      }
+    ]
+  },
+  "earth_blast": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:earth_blast",
+        "stream": false
+      }
+    ]
+  },
+  "infection": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:infection",
+        "stream": false
+      }
+    ]
+  },
+  "tree_shift": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:tree_shift",
+        "stream": false
+      }
+    ]
+  },
+  "purple_strike": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:purple_strike",
+        "stream": false
+      }
+    ]
+  },
+  "poppy_scream": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:poppy_scream",
+        "stream": false
+      }
+    ]
+  }
+}

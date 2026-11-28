@@ -19,6 +19,7 @@
         "RewindNeighborMixin"
     ],
     "client": [
+        "DialoguePoseMixin",
         "PurplePlayerBodyMixin",
         "PurplePlayerHandMixin",
         "CameraAccessor",
@@ -36,6 +37,10 @@
         "EarthProgramMixin",
         "EarthShaderUniformMixin",
         "EarthWorldPassMixin",
-        "EarthFrustumMixin"
+        "EarthFrustumMixin",
+        "NegativeDiscNowPlayingMixin",
+        "SunshyBodyMixin",
+        "SunshyLayerTextureMixin",
+        "SunshyPlantPaletteMixin"
     ]
 }

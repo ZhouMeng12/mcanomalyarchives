@@ -17,7 +17,7 @@ import java.util.Map;
  * <pre>
  * # 以 # 开头是注释，空行忽略
  * [label: start]                      段落标签（剧情从这里或从跳转进入）
- * 斯万: ……你手里那本，是空白的。        一条台词（"名字:" 前缀会被丢掉，只用来方便阅读）
+ * 斯万: ……你手里那本，是空白的。        一条台词（"名字:" 前缀作为界面中的说话人）
  * 斯万[图:mcanomalyarchives:item/x]: 带图台词
  * -&gt; cloud                             跳转到标签
  * [choice]                            选项块：紧跟一行 ? 提问，若干行 - 选项 -&gt; 标签
@@ -25,8 +25,8 @@ import java.util.Map;
  * - 天上那些云 -&gt; cloud
  * - 会走路的树 -&gt; tree
  * [wait: 40]                          停顿 40 tick
- * [take_book]                         收走一本普通的书
- * [give_codex]                        给出《见闻录》
+ * [take_book]                         校验空白书，交易前不扣除
+ * [give_codex]                        扣除原槽位空白书并给出《见闻录》
  * [sound:minecraft:block.enchantment_table.use]   播放音效
  * [unlock:UO-001]                     解锁见闻录里的一条档案
  * [end]                               结束（不写也行，段落跑完自动结束）
@@ -66,7 +66,10 @@ public final class Story {
 	 * @param ticks  停顿 tick（仅 WAIT 用）
 	 */
 	public record Node(Kind kind, String text, @Nullable String image, String prompt, List<Option> options,
-			int ticks) {
+			int ticks, String speaker) {
+        public Node(Kind kind,String text,String image,String prompt,List<Option> options,int ticks){
+            this(kind,text,image,prompt,options,ticks,"");
+        }
 	}
 
 	/** 起始标签 */
@@ -75,7 +78,7 @@ public final class Story {
 	private final Map<String, List<Node>> labels = new LinkedHashMap<>();
 
 	public Map<String, List<Node>> labels() {
-		return this.labels;
+		return java.util.Collections.unmodifiableMap(this.labels);
 	}
 
 	/** 取某段落的节点列表（不存在返回空表，运行时会当成结束） */
@@ -200,15 +203,17 @@ public final class Story {
 				}
 			}
 			// 第一个冒号前是说话人（半角或全角都认）
-			int colon = firstColon(text);
+			String speaker = "";
+            int colon = firstColon(text);
 			if (colon > 0 && colon <= 12) { // 前缀太长就不当说话人（避免把台词里的冒号误判）
-				text = text.substring(colon + 1).trim();
+				speaker = text.substring(0,colon).trim();
+                text = text.substring(colon + 1).trim();
 			}
 			text = text.trim();
 			if (text.isEmpty()) {
 				continue;
 			}
-			nodes.add(new Node(Kind.LINE, text, image, "", List.of(), 0));
+			nodes.add(new Node(Kind.LINE, text, image, "", List.of(), 0, speaker));
 		}
 
 		// 收尾：文件以选项块结束
@@ -232,6 +237,7 @@ public final class Story {
 				}
 			}
 		}
+		story.labels.replaceAll((label,list)->List.copyOf(list));
 		return story;
 	}
 

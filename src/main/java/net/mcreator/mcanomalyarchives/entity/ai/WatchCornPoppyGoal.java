@@ -26,7 +26,7 @@ public class WatchCornPoppyGoal extends Goal {
 	@Override
 	public boolean canUse() {
 		// 战斗中不去看花
-		if (mob.getTarget() != null) return false;
+		if (mob.getTarget() != null || mob.level().getGameTime() < mob.getPersistentData().getLong("PoppyAvoidUntil")) return false;
 		
 		if (searchCooldown > 0) {
 			searchCooldown--;

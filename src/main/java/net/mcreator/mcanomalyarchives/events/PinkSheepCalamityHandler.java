@@ -129,6 +129,7 @@ public class PinkSheepCalamityHandler {
 	@SubscribeEvent
 	public static void onServerTick(ServerTickEvent.Post event) {
 		// 在途陨石每 tick 推进（先于 gamerule 判断：已经砸下来的陨石不该因为中途关规则而消失）
+		tickFatalCalamities(event.getServer());
 		PinkSheepMeteor.tick(event.getServer());
 		net.mcreator.mcanomalyarchives.anomaly.pinksheep.PinkSheepAccidents.tick(event.getServer());
 		PinkSheepCataclysms.tick(event.getServer()); // 末地水晶错峰引爆队列
@@ -186,6 +187,13 @@ public class PinkSheepCalamityHandler {
 	public static void onProjectileImpact(ProjectileImpactEvent event) {
 		HitResult hit = event.getRayTraceResult();
 		Projectile projectile = event.getProjectile();
+        if ((PinkSheepMeteor.isMeteor(projectile) || projectile.getPersistentData().getBoolean("PinkSheepLethalFireball"))
+                && hit instanceof net.minecraft.world.phys.EntityHitResult direct
+                && direct.getEntity() instanceof net.minecraft.world.entity.LivingEntity victim
+                && !(victim instanceof PinkSheepEntity)
+                && !(victim instanceof ServerPlayer p && (p.isCreative() || p.isSpectator()))) {
+            victim.hurt(victim.damageSources().indirectMagic(projectile,projectile.getOwner()),40f);
+        }
 		// 陨石（大火球）撞到地形/实体：取消原版 1 级小爆炸，立刻按陨石规则引爆（12 格 + 保底 200）
 		if (PinkSheepMeteor.isMeteor(projectile)) {
 			event.setCanceled(true);
@@ -222,17 +230,49 @@ public class PinkSheepCalamityHandler {
 		PinkSheepMechanics.teleportAway(sheep);
 	}
 
+    private static void tickFatalCalamities(net.minecraft.server.MinecraftServer server) {
+        long now = server.overworld().getGameTime();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            var data = player.getPersistentData();
+            if (!data.contains("PinkSheepFatalAt")) continue;
+            if (!player.isAlive() || player.isCreative() || player.isSpectator()) {
+                data.remove("PinkSheepFatalAt"); continue;
+            }
+            if (now < data.getLong("PinkSheepFatalAt")) continue;
+            data.remove("PinkSheepFatalAt");
+            player.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
+            if (player.isAlive()) {
+                player.setHealth(0);
+                player.die(player.damageSources().genericKill());
+            }
+        }
+    }
+    public static void retryCancelled(ServerPlayer player,int severity) {
+        if (severity == 3) return;
+        for(var seen:triggeredBySheep.values()) seen.computeIfPresent(player.getUUID(),(id,mask)->mask & ~(1<<severity));
+        if(player.getServer()!=null) nextCalamity.put(player,player.getServer().getTickCount()+40L);
+    }
 	/** Scene selection happens before consuming the distance tier. */
 	public static boolean triggerCalamity(ServerPlayer player, int severity) {
 		if (severity < 1 || severity > 3 || player == null || !player.isAlive()
-				|| !PinkSheepGameRules.enabled(player.getServer())) return false;
+				|| player.isCreative() || player.isSpectator()
+                || !PinkSheepGameRules.enabled(player.getServer())) return false;
 		long now = player.getServer().getTickCount();
+        if (player.getPersistentData().contains("PinkSheepFatalAt")) return false;
 		if (now < nextCalamity.getOrDefault(player, Long.MIN_VALUE)) return false;
 		boolean started = net.mcreator.mcanomalyarchives.anomaly.pinksheep.PinkSheepAccidents.start(player, severity);
 		nextCalamity.put(player, now + (started ? 200 : 40));
-		if (!started) return false;
-		net.mcreator.mcanomalyarchives.codex.CodexObservations.record(player, "sheep_calamity");
-		if (severity == 3) PinkSheepAdvancements.grantCalamity(player);
+		if (severity == 3) {
+            // Persist on the player: moving away, changing dimensions or logging out cannot erase the sentence.
+            player.getPersistentData().putLong("PinkSheepFatalAt", player.getServer().overworld().getGameTime() + 100);
+            player.serverLevel().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 2f, .5f);
+            net.mcreator.mcanomalyarchives.codex.CodexObservations.record(player, "sheep_calamity");
+            PinkSheepAdvancements.grantCalamity(player);
+            return true;
+        }
+        if (!started) return false;
+
 		return true;
 	}
 }

@@ -2,6 +2,7 @@
 uniform sampler2D DiffuseSampler;
 uniform sampler2D DepthSampler;
 uniform vec2 OutSize;
+uniform float Dust;
 uniform float Age, Strength, CenterX, CenterY, FieldRadius, OffsetX, OffsetY, OffsetZ;
 uniform float Inverse0;
 uniform float Inverse1;
@@ -76,7 +77,7 @@ void main(){
   rgb=mix(rgb,plate,envelope*nearViewer);
   rgb+=gold*stars*nearViewer*(1.-envelope)*(1.-smoothstep(16.,30.,impact));
  }
- // A world-space dust volume hides clearing only through the blast footprint, including the sky behind it.
+ // Thin world-space dust: preserve visibility even while terrain clearing is still running.
  vec3 origin=vec3(OffsetX,OffsetY,OffsetZ);
  vec3 direction=normalize(relative);
  float along=dot(direction,origin);
@@ -85,11 +86,12 @@ void main(){
  float halfChord=sqrt(max(0.,radius*radius-perpendicular2));
  float enter=max(0.,along-halfChord), leave=min(length(relative),along+halfChord);
  float thickness=max(0.,leave-enter)*step(perpendicular2,radius*radius);
- float cover=(1.-exp(-thickness*.12))*Dust*smoothstep(608.,616.,Age);
+ float settling=mix(1.,.25,smoothstep(624.,704.,Age));
+ float cover=(1.-exp(-thickness*.012))*Dust*smoothstep(608.,616.,Age)*.32*settling;
  float smoke=.5+.25*sin(texCoord.x*31.+Age*.09)*sin(texCoord.y*23.-Age*.06)
                   +.13*sin((texCoord.x+texCoord.y)*79.+Age*.15);
  vec3 ash=mix(vec3(.12,.105,.085),vec3(.48,.36,.22),smoke);
  ash+=vec3(.7,.38,.10)*exp(-max(0.,Age-616.)/35.);
- rgb=mix(rgb,ash,clamp(cover,0.,1.));
+ rgb=mix(rgb,ash,clamp(cover,0.,.32));
  fragColor=vec4(clamp(rgb,0.,1.),1.);
 }

@@ -12,17 +12,27 @@ public final class EarthShaderSource {
         uniform float McaEarthStrength;
         uniform vec3 McaEarthCenter;
         uniform vec3 McaEarthUp;
-        vec4 mcaEarthWarp(vec4 viewPosition) {
-            if (McaEarthStrength <= 0.0) return viewPosition;
-            vec3 relative = viewPosition.xyz - McaEarthCenter;
+        uniform float McaEarthRadius;
+        vec3 mcaEarthDisplacement(vec3 position) {
+            vec3 relative = position - McaEarthCenter;
             float vertical = dot(relative, McaEarthUp);
             vec3 horizontal = relative - McaEarthUp * vertical;
-            float radius = mix(24.0, 128.0, McaEarthStrength);
-            float falloff = pow(max(0.0, 1.0 - dot(horizontal,horizontal)/(radius*radius)),2.0);
+            float radius = max(10.0, McaEarthRadius);
+            float falloff = 1.0 - smoothstep(0.15, 1.0, length(horizontal)/radius);
             falloff *= 1.0-smoothstep(128.0,256.0,abs(vertical));
             float amount = McaEarthStrength * falloff;
-            viewPosition.xyz -= horizontal * amount * 0.58;
-            viewPosition.xyz -= McaEarthUp * amount * (48.0 + max(0.0,vertical)*0.3);
+            // Late charge bends and twists the scene instead of merely expanding a shallow depression.
+            float late = smoothstep(0.5, 1.0, McaEarthStrength);
+            float angle = amount * late * 0.55;
+            vec3 twisted = horizontal * cos(angle) + cross(McaEarthUp, horizontal) * sin(angle);
+            vec3 inward = twisted * (1.0 - amount * mix(0.58, 0.78, late)) - horizontal;
+            float depth = mix(48.0, 168.0, late);
+            return inward - McaEarthUp * amount * (depth + max(0.0,vertical)*0.45);
+        }
+        vec4 mcaEarthWarp(vec4 viewPosition) {
+            if (McaEarthStrength <= 0.0) return viewPosition;
+            // Deform the observer with the scene, so the ground does not drop away under their feet.
+            viewPosition.xyz += mcaEarthDisplacement(viewPosition.xyz) - mcaEarthDisplacement(vec3(0.0));
             return viewPosition;
         }
         """;

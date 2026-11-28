@@ -1,0 +1,18 @@
+{
+  "anbula_berserk": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives:hei_",
+        "stream": false
+      }
+    ]
+  },
+  "purplehand_shoot": {
+    "sounds": [
+      {
+        "name": "mcanomalyarchives_audio:purple_strike",
+        "type": "event"
+      }
+    ]
+  }
+}

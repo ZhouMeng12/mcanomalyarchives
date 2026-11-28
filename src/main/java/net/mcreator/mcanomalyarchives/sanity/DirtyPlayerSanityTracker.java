@@ -106,6 +106,6 @@ public final class DirtyPlayerSanityTracker {
 	}
 
 	private static void send(ServerPlayer player, int value) {
-		PacketDistributor.sendToPlayer(player, new SyncPlayerSanityPacket(value));
+		PacketDistributor.sendToPlayer(player, new SyncPlayerSanityPacket(value, MentalState.mood(player), MentalState.strength(player), MentalState.recovery(player)));
 	}
 }

@@ -14,10 +14,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class RewindScheduledTickMixin {
     @Inject(method = "tickBlock", at = @At("HEAD"), cancellable = true)
     private void rewind$block(BlockPos pos, Block block, CallbackInfo ci) {
-        if (RewindService.frozenCore((ServerLevel)(Object)this, pos)) ci.cancel();
+        if (RewindService.frozenCore((ServerLevel)(Object)this, pos)) {
+            if(net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.frozen((ServerLevel)(Object)this,pos)) ((ServerLevel)(Object)this).scheduleTick(pos, block, 1);
+            ci.cancel();
+        }
     }
     @Inject(method = "tickFluid", at = @At("HEAD"), cancellable = true)
     private void rewind$fluid(BlockPos pos, Fluid fluid, CallbackInfo ci) {
-        if (RewindService.frozenCore((ServerLevel)(Object)this, pos)) ci.cancel();
+        if (RewindService.frozenCore((ServerLevel)(Object)this, pos)) {
+            if(net.mcreator.mcanomalyarchives.anomaly.world.WorldCollision.frozen((ServerLevel)(Object)this,pos)) ((ServerLevel)(Object)this).scheduleTick(pos, fluid, 1);
+            ci.cancel();
+        }
     }
 }

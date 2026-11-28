@@ -1,0 +1,8 @@
+{
+  "source": "https://www.bilibili.com/video/BV1TdFWzAEWF/",
+  "start_seconds": 263,
+  "duration_seconds": 4,
+  "selection": "Shifted 1 second earlier at user request: 4:23-4:27",
+  "processing": "Mono 24kHz, +10dB, 8ms fade in, 60ms fade out; no vocal isolation",
+  "asset": "src/main/resources/assets/mcanomalyarchives_audio/sounds/poppy_scream.ogg"
+}

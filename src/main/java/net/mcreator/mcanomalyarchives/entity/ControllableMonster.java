@@ -36,6 +36,11 @@ public abstract class ControllableMonster extends Monster {
 
 	private static final EntityDataAccessor<Integer> MOB_STATE =
 			SynchedEntityData.defineId(ControllableMonster.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> TALK_POSE = SynchedEntityData.defineId(ControllableMonster.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Long> TALK_START = SynchedEntityData.defineId(ControllableMonster.class, EntityDataSerializers.LONG);
+	public void dialoguePose(int pose) {entityData.set(TALK_POSE,pose);entityData.set(TALK_START,level().getGameTime());}
+	public int dialoguePose() {return entityData.get(TALK_POSE);}
+	public long dialoguePoseStart() {return entityData.get(TALK_START);}
 
 	// 子类重写此方法提供自己的礼物映射
 	protected Map<Item, GiftEffect> getGiftEffects() {
@@ -47,12 +52,14 @@ public abstract class ControllableMonster extends Monster {
 
 	protected ControllableMonster(EntityType<? extends Monster> type, Level world) {
 		super(type, world);
+		goalSelector.addGoal(-1, net.mcreator.mcanomalyarchives.dialogue.DialogueActors.goal(this));
 	}
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(MOB_STATE, STATE_WANDER);
+		builder.define(TALK_POSE,0);builder.define(TALK_START,0L);
 	}
 
 	@Override
@@ -94,7 +101,15 @@ public abstract class ControllableMonster extends Monster {
 			return super.mobInteract(player, hand);
 		}
 
+        if (player instanceof net.minecraft.server.level.ServerPlayer talker
+                && net.mcreator.mcanomalyarchives.dialogue.DialogueActors.occupied(this)
+                && !net.mcreator.mcanomalyarchives.dialogue.DialogueActors.owned(talker,this)) {
+            talker.displayClientMessage(Component.literal("对方正在和别人交谈。"),true);
+            return InteractionResult.SUCCESS;
+        }
 		if (!player.isShiftKeyDown()) {
+			if (player instanceof net.minecraft.server.level.ServerPlayer sp
+					&& net.mcreator.mcanomalyarchives.dialogue.StoryPlayer.isRunning(sp)) return InteractionResult.SUCCESS;
 			// 非Shift：手持物品 → 赠送礼物；空手 → 打招呼对话
 			ItemStack heldItem = player.getItemInHand(hand);
 			if (!heldItem.isEmpty()) {
@@ -111,8 +126,8 @@ public abstract class ControllableMonster extends Monster {
 			if (canInteract()) {
 				List<DialogueLine> greetings = DialogueDatabase.greetingsFor(this);
 				if (!greetings.isEmpty()) {
-					DialogueLine line = greetings.get(this.getRandom().nextInt(greetings.size()));
-					DialogueManager.speak((ServerLevel) this.level(), this, line);
+					if (player instanceof net.minecraft.server.level.ServerPlayer sp)
+						net.mcreator.mcanomalyarchives.dialogue.BubbleConversation.greet(sp,this,greetings);
 					return InteractionResult.SUCCESS;
 				}
 			}
@@ -122,6 +137,8 @@ public abstract class ControllableMonster extends Monster {
 		if (!canInteract()) {
 			return InteractionResult.PASS;
 		}
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp)
+			net.mcreator.mcanomalyarchives.dialogue.DialogueActors.end(sp);
 
 		this.setFollowTargetUUID(player.getUUID());
 
@@ -153,6 +170,9 @@ public abstract class ControllableMonster extends Monster {
 		if (effect == null) {
 			return InteractionResult.PASS;
 		}
+		if (net.mcreator.mcanomalyarchives.dialogue.DialogueActors.occupied(this)
+				&& player instanceof net.minecraft.server.level.ServerPlayer sp
+				&& !net.mcreator.mcanomalyarchives.dialogue.DialogueActors.owned(sp,this)) return InteractionResult.SUCCESS;
 
 		// 消耗物品（创造模式不消耗）
 		if (!player.getAbilities().instabuild) {
@@ -166,7 +186,8 @@ public abstract class ControllableMonster extends Monster {
 		List<DialogueLine> giftLines = DialogueDatabase.giftLinesFor(this, giftItem);
 		if (!giftLines.isEmpty()) {
 			DialogueLine line = giftLines.get(this.getRandom().nextInt(giftLines.size()));
-			DialogueManager.speak((ServerLevel) this.level(), this, line);
+			if (player instanceof net.minecraft.server.level.ServerPlayer sp)
+				net.mcreator.mcanomalyarchives.dialogue.BubbleConversation.say(sp,this,List.of(line));
 		}
 
 		// 视觉反馈：爱心粒子

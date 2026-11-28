@@ -44,8 +44,11 @@ public final class CodexOriginStory {
 
 	/** 玩家手里拿的是不是"可以写成见闻录的书" */
 	public static boolean isBlankBook(ItemStack stack) {
-		return !stack.isEmpty()
-				&& (stack.is(Items.BOOK) || stack.is(Items.WRITABLE_BOOK) || stack.is(Items.WRITTEN_BOOK));
+		if (stack.isEmpty()) return false;
+		if (stack.is(Items.BOOK)) return true;
+		if (!stack.is(Items.WRITABLE_BOOK)) return false;
+		var content = stack.get(net.minecraft.core.component.DataComponents.WRITABLE_BOOK_CONTENT);
+		return content == null || content.pages().stream().allMatch(page -> page.raw().isBlank());
 	}
 
 	/** 是否已经拿过见闻录 */

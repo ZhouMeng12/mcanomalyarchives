@@ -27,7 +27,7 @@ public final class PinkSheepFeedback {
 			Vec3 p = from.lerp(to, t).add(0, Math.sin(t * Math.PI) * .8, 0);
 			level.sendParticles(gold, p.x, p.y, p.z, 1, .03, .03, .03, 0);
 		}
-		ring(level, player.position(), false, 1);
+        ring(level, player.position(), false, 1);
 		PacketDistributor.sendToPlayer(player, new FortunePulsePacket(0));
 		for (int note = 0; note < 3; note++) {
 			float pitch = new float[] { .8f, 1f, 1.25f }[note];

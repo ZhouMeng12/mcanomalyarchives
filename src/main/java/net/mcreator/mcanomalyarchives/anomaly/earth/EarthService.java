@@ -110,7 +110,7 @@ public final class EarthService {
             // No ticking ticket is added. With nobody nearby, retain the saved cursor for later.
             if (!level.hasChunkAt(s.center())) continue;
             int age = s.age(), phase = s.phase(), column = s.column(), y = s.y();
-            // Terrain removal begins only after detonation; cursor is persisted and rewindable.
+            // Terrain removal completes during detonation; saved legacy cursors also finish on their next tick.
             ArrayDeque<Integer> deferred = new ArrayDeque<>();
             boolean complete = true;
             if (phase == 0 && age >= EarthRules.BLAST_AGE - 1 && complete) {
@@ -131,7 +131,8 @@ public final class EarthService {
                         bolt.setVisualOnly(true); level.addFreshEntity(bolt);
                     }
                 }
-                level.playSound(null, s.center(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 24, .6f);
+                net.mcreator.mcanomalyarchives.audio.AnomalyAudio.play(level,s.center(),"earth_blast",SoundSource.BLOCKS,24,.85f);
+                level.playSound(null, s.center(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 12, .6f);
                 level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, s.center().getX(), s.center().getY(), s.center().getZ(), 12, 16, 8, 16, .1);
                 for (ServerPlayer p : level.players()) if (p.distanceToSqr(Vec3.atCenterOf(s.center())) < 256 * 256)
                     CodexObservations.record(p, "earth_blast");
@@ -139,24 +140,22 @@ public final class EarthService {
             else if (phase == 0) age = Math.min(EarthRules.BLAST_AGE - 1, age + 1);
             else age++;
             if (phase == 1 && age >= EarthRules.BLAST_AGE) {
-                int scans = 0, changed = 0;
-                long deadline = System.nanoTime() + 8_000_000L;
-                while (column < BLAST_COLUMNS.size() && scans < EarthRules.SCAN_BUDGET && changed < EarthRules.BLOCK_BUDGET) {
-                    if (scans > 0 && (scans & 63) == 0 && System.nanoTime() >= deadline) break;
-                    BlockPos offset = BLAST_COLUMNS.get(column);
-                    BlockPos top = s.center().offset(offset);
-                    if (!level.hasChunkAt(top)) { column++; y=EarthRules.COLUMN_START; scans++; continue; }
-                    if (y == EarthRules.COLUMN_START)
-                        y=level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,top.getX(),top.getZ())-1-s.center().getY();
-                    int bottom=Math.max(level.getMinBuildHeight()-s.center().getY(),EarthRules.bottom(offset.getX(),offset.getZ(),1));
-                    if (y < bottom) { column++; y=EarthRules.COLUMN_START; scans++; continue; }
-                    BlockPos pos=s.center().offset(offset.getX(),y,offset.getZ());
-                    var block=level.getBlockState(pos);
-                    if (!block.isAir() && !block.hasBlockEntity() && block.getDestroySpeed(level,pos)>=0
-                        && level.setBlock(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
-                            net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE)) changed++;
-                    scans++; y--;
-                }
+                // The crater is a single detonation transaction, like the fishing rod event.
+                // Keep Level.setBlock so rewind journaling and light/height updates still run.
+                EarthCrater.excavate(s.center(),BLAST_COLUMNS,column,new EarthCrater.Terrain(){
+                    private final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+                    public boolean loaded(int x,int z){return level.hasChunkAt(pos.set(x,s.center().getY(),z));}
+                    public int surface(int x,int z){return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,x,z)-1;}
+                    public int minimumY(){return level.getMinBuildHeight();}
+                    public void clear(int x,int y,int z){
+                        pos.set(x,y,z);var block=level.getBlockState(pos);
+                        if(!block.isAir() && !block.hasBlockEntity() && block.getDestroySpeed(level,pos)>=0)
+                            level.setBlock(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                                net.minecraft.world.level.block.Block.UPDATE_CLIENTS | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+                    }
+                });
+                column=BLAST_COLUMNS.size();
+                y=EarthRules.COLUMN_START;
                 if (age == 610) level.playSound(null,s.center(),SoundEvents.LIGHTNING_BOLT_THUNDER,SoundSource.WEATHER,24,.55f);
                 if (age == 635 || age == 670 || age == 715)
                     level.playSound(null,s.center(),SoundEvents.GENERIC_EXPLODE.value(),SoundSource.BLOCKS,
@@ -167,10 +166,12 @@ public final class EarthService {
             if (age < EarthRules.BLAST_AGE) {
                 pin(level, next); pull(level, next);
                 if (age % 40 == 0) {
-                    level.playSound(null, s.center(), SoundEvents.PORTAL_AMBIENT, SoundSource.AMBIENT, 5, .5f);
+                    net.mcreator.mcanomalyarchives.audio.AnomalyAudio.play(level,s.center(),"earth_charge",SoundSource.AMBIENT,4+age/120f,.65f+age/1200f);
+                    if (age % 120 == 0) level.playSound(null, s.center(), SoundEvents.PORTAL_AMBIENT, SoundSource.AMBIENT, 2, .5f);
                     level.sendParticles(ParticleTypes.REVERSE_PORTAL, s.center().getX(), s.center().getY(), s.center().getZ(), 32, 12, 8, 12, .08);
                 }
             } else if (age >= EarthRules.END_AGE) {
+                if (s.age() < EarthRules.END_AGE) net.mcreator.mcanomalyarchives.anomaly.rewind.EarthCheckpoint.expire(level);
                 if (s.age() < EarthRules.END_AGE) net.mcreator.mcanomalyarchives.codex.ArchiveAdvancements.earthEnd(level, s.id());
                 Entity anchor = level.getEntity(next.anchor());
                 if (anchor != null) anchor.discard();
@@ -203,7 +204,7 @@ public final class EarthService {
     @SubscribeEvent public static void commands(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
         event.getDispatcher().register(net.minecraft.commands.Commands.literal("earthstatus").requires(source -> source.hasPermission(2)).executes(context -> {
             var state = snapshot(context.getSource().getLevel());
-            String text = state == null ? "地球 v12：当前维度无活动事件。" : "地球 v12：阶段=" + state.phase()
+            String text = state == null ? "地球 v13：当前维度无活动事件。" : "地球 v13：阶段=" + state.phase()
                 + "（0引力 / 2引爆 / 1爆炸后清除），年龄=" + state.age()
                 + "，清除扫描=" + (state.phase() == 1 && state.column() < BLAST_COLUMNS.size())
                 + "，吸引=" + (EarthRules.pull(4, state.age()) > 0) + "，延迟列=" + state.deferred().length;

@@ -66,8 +66,8 @@ public final class RewindRenderer {
     }
 
     private static void pulse(RenderLevelStageEvent event, float age) {
-        float radius = age < 10 ? RewindClient.radius() * (1 - (float)Math.pow(1 - age / 10, 3))
-                : RewindClient.radius() * (1 - Math.min(1, (age - 10) / 42));
+        float radius = RewindClient.radius() * Math.min(1, age / 8f);
+        if (age > 54) radius *= Math.max(0,(60-age)/6f);
         if (radius < .1) return;
         var pose = event.getPoseStack();
         Vec3 relative = Vec3.atCenterOf(RewindClient.center()).subtract(event.getCamera().getPosition());
@@ -76,12 +76,12 @@ public final class RewindRenderer {
             RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc(); RenderSystem.enableDepthTest(); RenderSystem.depthMask(false);
             RenderSystem.disableCull(); RenderSystem.setShader(GameRenderer::getPositionColorShader);
             BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            Matrix4f matrix = pose.last().pose();
+            Matrix4f matrix = new Matrix4f(event.getModelViewMatrix()).translate((float)relative.x,(float)relative.y,(float)relative.z);
             for (int lat = 0; lat < 18; lat++) for (int lon = 0; lon < 48; lon++) {
                 double a = Math.PI * lat / 18, b = Math.PI * (lat + 1) / 18;
                 double c = Math.PI * 2 * lon / 48, d = Math.PI * 2 * (lon + 1) / 48;
-                vertex(builder, matrix, radius, a, c, 28); vertex(builder, matrix, radius, b, c, 28); vertex(builder, matrix, radius, b, d, 28);
-                vertex(builder, matrix, radius, a, c, 28); vertex(builder, matrix, radius, b, d, 28); vertex(builder, matrix, radius, a, d, 28);
+                vertex(builder, matrix, radius, a, c, 65); vertex(builder, matrix, radius, b, c, 65); vertex(builder, matrix, radius, b, d, 65);
+                vertex(builder, matrix, radius, a, c, 65); vertex(builder, matrix, radius, b, d, 65); vertex(builder, matrix, radius, a, d, 65);
             }
             BufferUploader.drawWithShader(builder.buildOrThrow());
             // Three intersecting great circles mark the actual 50-block boundary for outside observers.

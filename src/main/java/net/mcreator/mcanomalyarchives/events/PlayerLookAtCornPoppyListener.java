@@ -86,6 +86,7 @@ public class PlayerLookAtCornPoppyListener {
          * （比如安布拉那个把虞美人看成枯死花的特例）。
          */
         boolean watchingCloud;
+        UUID cloudTarget;
     }
 
 
@@ -166,6 +167,10 @@ public class PlayerLookAtCornPoppyListener {
             UUID npcId = livingEntity.getUUID();
             PlayerPoppyState npcState = npcStates.computeIfAbsent(npcId, k -> new PlayerPoppyState());
 
+            if (livingEntity instanceof AnbulaEntity) {
+                handleAnbulaGaze(livingEntity, npcState);
+                continue;
+            }
             boolean isLookingAtPoppy = isEntityLookingAtCornPoppy(livingEntity);
             // NPC 也会盯着红伪云上瘾（同一套逻辑；只是它们不会去看方块那一套特例）
             boolean isLookingAtCloud = !isLookingAtPoppy && isEntityLookingAtRedCloud(livingEntity);
@@ -191,6 +196,39 @@ public class PlayerLookAtCornPoppyListener {
 
             cleanupIdleState(npcId, npcState, npcStates, event.getServer().overworld().getGameTime());
         }
+    }
+
+    /** Ten continuous seconds on the same source; changing target or looking away resets it. */
+    private static void handleAnbulaGaze(LivingEntity entity, PlayerPoppyState state) {
+        entity.removeEffect(McanomalyarchivesModMobEffects.ADDICTE);
+        entity.removeEffect(McanomalyarchivesModMobEffects.SAD);
+        var speed = entity.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.removeModifier(MOVEMENT_RESTRICTION_ID);
+        state.hasAddiction = false;
+        state.addictionLevel = 0;
+        state.isFrozen = false;
+        state.speedModified = false;
+        if (!entity.isAlive()) { state.lookingTime = 0; return; }
+        boolean flower = isEntityLookingAtCornPoppy(entity);
+        BlockPos pos = flower ? npcCurrentWatchingPoppy.get(entity.getUUID()) : null;
+        SmallStangeCloudEntity cloud = flower ? null : findRedCloudInView(entity.level(), entity.getEyePosition(), entity.getViewVector(1));
+        if (cloud != null && !entity.hasLineOfSight(cloud)) cloud = null;
+        UUID cloudId = cloud == null ? null : cloud.getUUID();
+        boolean same = java.util.Objects.equals(pos, state.poppyPos)
+            && java.util.Objects.equals(cloudId, state.cloudTarget);
+        state.lookingTime = (pos != null || cloud != null) ? (same ? state.lookingTime + 5 : 5) : 0;
+        state.poppyPos = pos;
+        state.cloudTarget = cloudId;
+        if (state.lookingTime < ADDICTION_TRIGGER_TIME) return;
+        if (cloud != null) cloud.setRed(false);
+        else if (pos != null) {
+            entity.level().setBlock(pos, McanomalyarchivesModBlocks.DEAD_POPPY.get().defaultBlockState(), 3);
+            CornPoppyBlock.removeFromAllMaps(entity.level(), pos);
+        }
+        state.lookingTime = 0;
+        state.poppyPos = null;
+        state.cloudTarget = null;
+        npcCurrentWatchingPoppy.remove(entity.getUUID());
     }
 
     // NPC helpers; player state is managed by PoppyAddictionSystem.
@@ -255,6 +293,8 @@ public class PlayerLookAtCornPoppyListener {
     // ========== NPC 相关方法 ==========
 
     private static boolean isEntityLookingAtCornPoppy(LivingEntity entity) {
+        var corpse=net.mcreator.mcanomalyarchives.anomaly.poppy.PoppyCorpseEntity.looking(entity);
+        if(corpse!=null){npcCurrentWatchingPoppy.put(entity.getUUID(),corpse.blockPosition());return true;}
         Level level = entity.level();
         Vec3 start = entity.getEyePosition(1f);
         Vec3 end = entity.getEyePosition(1f).add(entity.getViewVector(1f).scale(5));
@@ -396,6 +436,7 @@ public class PlayerLookAtCornPoppyListener {
             if (state.timeAfterMaxLevel >= DEATH_LOOK_TIME) {
                 DamageSource brainDamageSource = getBrainDamageSource(entity.level());
                 forceKillNPC(entity, brainDamageSource);
+                if(!entity.isAlive())net.mcreator.mcanomalyarchives.anomaly.poppy.PoppyCorpseEntity.spawn(entity);
                 state.timeAfterMaxLevel = 0;
                 state.isFrozen = false;
             }

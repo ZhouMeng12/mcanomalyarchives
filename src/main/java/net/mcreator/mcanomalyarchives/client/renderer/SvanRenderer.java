@@ -13,7 +13,7 @@ public class SvanRenderer extends HumanoidMobRenderer<SvanEntity, HumanoidModel<
 	private final ResourceLocation entityTexture = ResourceLocation.parse("mcanomalyarchives:textures/entities/swan.png");
 
 	public SvanRenderer(EntityRendererProvider.Context context) {
-		super(context, new HumanoidModel<SvanEntity>(context.bakeLayer(ModelLayers.PLAYER_SLIM)), 0.5f);
+		super(context, new net.minecraft.client.model.PlayerModel<SvanEntity>(context.bakeLayer(ModelLayers.PLAYER_SLIM),true), 0.5f);
 		this.addLayer(new HumanoidArmorLayer<>(this, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_SLIM_INNER_ARMOR)), new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_SLIM_OUTER_ARMOR)), context.getModelManager()));
 	}
 

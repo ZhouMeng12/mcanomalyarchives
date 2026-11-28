@@ -104,6 +104,7 @@ public class StrangeFishingRodLootHandler {
 		ITEM_POOL.add(new LootEntry(() -> Items.TRIDENT, 0.45, 0.75));
 		ITEM_POOL.add(new LootEntry(() -> Items.NETHERITE_INGOT, 0.45, 0.75));
 		ITEM_POOL.add(new LootEntry(() -> Items.ENCHANTED_GOLDEN_APPLE, 0.45, 0.75));
+		ITEM_POOL.add(new LootEntry(McanomalyarchivesModItems.UO002_GARBLED, 0.70, 1.0));
 		ITEM_POOL.add(new LootEntry(net.mcreator.mcanomalyarchives.init.UO007Items.NEGATIVE_APPLE, 0.45, 0.75));
 		ITEM_POOL.add(new LootEntry(net.mcreator.mcanomalyarchives.init.UO007Items.NEGATIVE_DIAMOND_PICKAXE, 0.45, 0.75));
 
@@ -157,6 +158,7 @@ public class StrangeFishingRodLootHandler {
 		MOB_POOL.add(new MobEntry("minecraft:chicken", 0.00, 0.30));
 		MOB_POOL.add(new MobEntry("minecraft:rabbit", 0.00, 0.30));
 		MOB_POOL.add(new MobEntry("mcanomalyarchives:walksquid", 0.00, 0.30));
+		MOB_POOL.add(new MobEntry("mcanomalyarchives:blue_horse", 0.40, 0.85));
 		MOB_POOL.add(new MobEntry("mcanomalyarchives:redfin", 0.00, 0.30));
 		MOB_POOL.add(new MobEntry("minecraft:zombie", 0.00, 0.30));
 		MOB_POOL.add(new MobEntry("minecraft:skeleton", 0.00, 0.30));
@@ -199,10 +201,7 @@ public class StrangeFishingRodLootHandler {
 		if (player == null || !(hook.level() instanceof ServerLevel serverLevel)
 				|| player.level() != serverLevel) return;
 
-		// 检查是否使用 StrangeFishingRod
-		boolean hasStrangeRod = player.getMainHandItem().getItem() instanceof net.mcreator.mcanomalyarchives.item.StrangeFishingRodItem
-				|| player.getOffhandItem().getItem() instanceof net.mcreator.mcanomalyarchives.item.StrangeFishingRodItem;
-		if (!hasStrangeRod) return;
+		if (!net.mcreator.mcanomalyarchives.anomaly.fishing.StrangeRodCasting.isStrangeHook(hook)) return;
 
 		// 取消原版战利品
 		event.setCanceled(true);
@@ -403,6 +402,12 @@ public class StrangeFishingRodLootHandler {
 
 	// ========== 数据类 ==========
 
+	private static ItemStack createLootStack(Item item) {
+        if (item == McanomalyarchivesModItems.UO002_GARBLED.get())
+            return net.mcreator.mcanomalyarchives.item.UO002GarbledItem.createRandomStack(1);
+        return new ItemStack(item);
+    }
+
 	private static ItemStack selectItem(double weirdness) {
 		List<LootEntry> candidates = new ArrayList<>();
 		double totalWeight = 0;
@@ -438,11 +443,11 @@ public class StrangeFishingRodLootHandler {
 			weight = Math.max(weight, 0.1);
 			cumulative += weight;
 			if (roll <= cumulative) {
-				return new ItemStack(candidate.itemSupplier.get());
+				return createLootStack(candidate.itemSupplier.get());
 			}
 		}
 
-		return new ItemStack(candidates.get(candidates.size() - 1).itemSupplier.get());
+		return createLootStack(candidates.get(candidates.size() - 1).itemSupplier.get());
 	}
 
 	private static EntityType<?> selectMob(double weirdness) {

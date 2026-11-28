@@ -40,10 +40,11 @@ public class AnbulaRangedAttackGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+        if (anbula.isRecoveringMove()) return false;
 		// 冷却在 canUse() 中递减：canContinueToUse() 委托 canUse()，若只在 tick() 中递减，
 		// 发射后冷却>0 会让 canContinueToUse() 立即返回 false → goal 被 stop → tick() 不再执行 → 冷却永久锁死
 		if (crossbowCooldown > 0) crossbowCooldown--;
-		if (!anbula.isBerserk() || anbula.isFaint()) return false;
+		if (!anbula.isCombatActive() || anbula.isFaint()) return false;
 		LivingEntity target = anbula.getTarget();
 		if (target == null || !target.isAlive()) return false;
 

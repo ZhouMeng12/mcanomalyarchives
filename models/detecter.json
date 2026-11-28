@@ -1,7 +1,6 @@
 {
 	"format_version": "1.21.6",
 	"credit": "Made with Blockbench",
-	"parent": "detecter",
 	"texture_size": [256, 256],
 	"textures": {
 		"0": "block/detector",

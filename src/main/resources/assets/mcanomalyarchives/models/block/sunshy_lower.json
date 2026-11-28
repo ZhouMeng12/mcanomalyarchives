@@ -1,0 +1,8 @@
+{
+  "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
+  "parent": "minecraft:block/tinted_cross",
+  "textures": {
+    "cross": "mcanomalyarchives:block/sunshy_bottom"
+  }
+}
